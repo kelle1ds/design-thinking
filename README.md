@@ -23,13 +23,22 @@ Open `index.html` in a browser. There is nothing to install or build. The fonts 
 
 ## Where work is saved
 
-Work is saved only in the browser it was entered in. There are no accounts and no server, and teammates do not see each other's changes. Use the project menu to back up a project or open a backup on another computer.
+By default, work is saved only in the browser it was entered in. Use the project menu to back up a project or open a backup on another computer.
+
+With accounts turned on, people sign in, join a team with a code, and edit shared projects together. Changes appear on teammates' screens as they are made, and if two people change the same card, the app asks which version to keep. This needs a free or paid [Supabase](https://supabase.com) project. See [SETUP.md](SETUP.md).
 
 The sample project, including its people, quotes and measurements, is made up.
 
+## Files
+
+- `index.html`: the app
+- `config.js`: the address of the database, empty by default
+- `cloud.js`: accounts, teams and syncing
+- `supabase/schema.sql`: database tables and access rules
+- `tests/`: browser tests
+
 ## Planned next
 
-- Logins, teams and a shared database
 - Photos in the build log
 - Instructor view with comments
 - Custom templates for other courses and industry

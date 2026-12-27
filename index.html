@@ -138,7 +138,10 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 .proj{display:flex;gap:8px;align-items:center;border-bottom:1.5px solid var(--line);padding-block:8px}
 .proj b{flex:1;overflow-wrap:anywhere}
 #toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:9;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);padding:6px 8px 6px 18px;border-radius:9px;min-height:52px}
-#toast[hidden]{display:none}
+[hidden]{display:none!important}
+.team{background:var(--panel);border-radius:8px;padding:14px 16px;display:grid;gap:10px}
+.team .proj:last-of-type{border-bottom:0}
+.inline{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.inline label{flex:1 1 200px}
 #toast button{background:none;border-color:var(--bg);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{header,nav,.noprint{display:none!important}}
@@ -149,8 +152,10 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
   <div class="wrap bar">
     <button id="projects" data-act="projects">Projects</button>
     <span class="push row">
+      <small id="sync" role="status"></small>
       <button id="undo" class="text" data-act="undo">Undo</button>
-      <label>Working as <select id="me"></select></label>
+      <label id="mel">Working as <select id="me"></select></label>
+      <button id="acct" data-act="acct" hidden></button>
     </span>
   </div>
   <nav aria-label="Phases"><div class="wrap scroll" id="nav"></div></nav>
@@ -160,6 +165,8 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
 
+<script src="config.js"></script>
+<script src="cloud.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -279,13 +286,29 @@ function sample(){return clean({id:uid(),sample:true,name:'Easier jar opening',c
 
 const KEY='design-thinking-studio-v1';
 let db,tabs={},undo=[],stored=true;
-const cur=()=>find(db.projects,db.cur)||db.projects[0];
+let C=null,TP=null,tundo=[],later=false;   // C: accounts and syncing. TP: the open team project, if any.
+const local=()=>find(db.projects,db.cur)||db.projects[0];
+const cur=()=>TP||local();
+const dataOf=(k,x)=>Object.fromEntries(T[k].f.map(f=>[f[0],x[f[0]]]));
+function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname}):null}
+// A flat picture of a project, one line per card, so we can see exactly what an action changed.
+function snap(p){const m=new Map(),u=C?.S.user?.id;
+  for(const k of LISTS)for(const x of p[k])m.set('entry\n'+k+'\n'+x.id,JSON.stringify(dataOf(k,x)));
+  for(const k in p.pugh)m.set('entry\npugh\n'+k,JSON.stringify({v:p.pugh[k]}));
+  for(const x of p.ideas)if(x.votes.includes(u))m.set('vote\n\n'+x.id,'true');
+  for(const k of ['name','challenge','datum','chosen','why'])m.set('meta\n\n'+k,JSON.stringify(p[k]));
+  return m}
+function diff(a,b){const o=[];for(const k of new Set([...a.keys(),...b.keys()]))if(a.get(k)!==b.get(k))o.push({k,before:a.get(k),after:b.get(k)});return o}
+function send(d){C.push(d.map(x=>{const[t,kind,id]=x.k.split('\n');return{t,kind,id,before:x.before&&JSON.parse(x.before),after:x.after&&JSON.parse(x.after)}}));rebuild();draw()}
 function adopt(o){
   if(!o||!Array.isArray(o.projects)||!o.projects.length)return false;
   db={cur:String(o.cur||''),me:String(o.me||''),projects:o.projects.map(clean)};return true}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));stored=true}catch{stored=false}$('warn').hidden=stored}
-function change(fn){undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();draw()}
-const me=()=>{const p=cur();return p.team.includes(db.me)?db.me:p.team[0]};
+function change(fn){
+  if(TP){const a=snap(TP);fn();const d=diff(a,snap(TP));if(d.length){tundo.push(d);if(tundo.length>40)tundo.shift();send(d)}else draw();return}
+  undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();draw()}
+const myKey=()=>TP?C.S.user.id:me();
+const me=()=>{const p=cur();if(TP)return C.S.name;return p.team.includes(db.me)?db.me:p.team[0]};
 
 /* ---------- Views ---------- */
 const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not done'}"><rect x="1.5" y="1.5" width="17" height="17" fill="${on?'#14151c':'none'}" stroke="#14151c" stroke-width="2"/>${on?'<path d="M5 10.5l3.4 3.4L15 6.5" fill="none" stroke="#fff" stroke-width="2.4"/>':''}</svg>`;
@@ -298,7 +321,7 @@ function home(p){
   const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+.5)*100,b=(PN.indexOf(l.to)+.5)*100,d=44+i%3*12;
     return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/6}%"></em>${i===0?`<span style="left:${(a+b)/12}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
   return `<div class="hero"><div class="wrap"><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
-  <div class="row btnrow">${nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}</div>
+  <div class="row btnrow">${nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${TP?`<small>Shared with ${e(p.tname)}. Everyone on the team can edit it.</small>`:''}</div>
   <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
   ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
   <section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
@@ -307,7 +330,7 @@ function home(p){
 
 function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><button id="ed-${e(x.id)}" class="text push" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></div>`}
 function note(k,x,c,p){
-  const n=k==='ideas'&&find(p.needs,x.need),on=k==='ideas'&&x.votes.includes(me());
+  const n=k==='ideas'&&find(p.needs,x.need),on=k==='ideas'&&x.votes.includes(myKey());
   return `<div class="note" style="--c:${c}"><p>${e(x.text)}</p>${n?`<small>For: ${e(n.user)}</small>`:''}${k==='ideas'&&x.stage==='Concept'?`<small><b>${p.chosen===x.id?'Chosen concept':'Concept'}</b></small>`:''}${footer(k,x,k==='ideas'?`<button id="vo-${e(x.id)}" data-act="vote" data-id="${e(x.id)}" aria-pressed="${on}" aria-label="Vote, ${plural(x.votes.length,'vote')} so far">${plural(x.votes.length,'vote')}</button>`:'')}</div>`}
 function card(k,x,p){const t=T[k],g=t.tag?.(x);
   return `<div class="card">${g?`<span class="tag ${g[1]||''}">${e(g[0])}</span>`:''}<h3>${e(t.h(x,p))}</h3><dl>${t.b(x,p).filter(b=>b[1]).map(b=>`<div><dt>${b[0]}</dt><dd>${e(b[1])}</dd></div>`).join('')}</dl>${footer(k,x)}</div>`}
@@ -382,9 +405,10 @@ function reportView(p){
   <section class="noprint"><div class="wrap"><h2>Entries by team member</h2><p style="margin:6px 0 14px">This counts who added each entry. It says nothing about quality, or work done outside the app.</p>${Object.entries(n).map(([k,v])=>`<div class="who"><span>${e(k)}</span><div style="width:${v/mx*100}%"></div><b>${v}</b></div>`).join('')}</div></section>`;
 }
 function draw(){
-  const p=cur(),r=route(),f=document.activeElement?.id;db.cur=p.id;
+  const p=cur(),r=route(),f=document.activeElement?.id;if(!TP)db.cur=p.id;later=false;
+  $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();
   $('projects').textContent=p.name;$('projects').setAttribute('aria-label','Projects. Current project: '+p.name);
-  $('undo').disabled=!undo.length;
+  $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
   $('nav').innerHTML=[['overview','Overview'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report']].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
   $('main').innerHTML=r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
@@ -395,48 +419,56 @@ function open(k){const h=PH.find(x=>x.tools.includes(k));tabs[h.id]=k;if(route()
 /* ---------- Dialogs ---------- */
 const dlg=$('dlg');let form=null,opener='';
 function show(html){document.body.append($('toast'));if(!dlg.open)opener=document.activeElement?.id||'';dlg.innerHTML=html;if(!dlg.open)dlg.showModal()}
-dlg.addEventListener('close',()=>{form=null;document.body.append($('toast'));$(opener)?.focus({preventScroll:true})});
+dlg.addEventListener('close',()=>{form=null;document.body.append($('toast'));$(opener)?.focus({preventScroll:true});setTimeout(nextClash,0)});
 function field([k,l,ty='text',o,req],v,p){
   const id='f-'+k,a=`id="${id}" name="${k}" ${req?'required':''}`,hint=typeof o==='string'&&!['ref','refs'].includes(ty)&&o?`<small>${o}</small>`:'';
   const opt=(val,txt)=>`<option value="${e(val)}" ${val===v?'selected':''}>${e(txt)}</option>`;
   if(ty==='refs'){const l2=p[o];return `<fieldset><legend>${l}</legend>${l2.length?l2.map((x,i)=>`<label><input type="checkbox" id="${id}-${i}" name="${k}" value="${e(x.id)}" ${(v||[]).includes(x.id)?'checked':''}><span>${e(label(o,x))}</span></label>`).join(''):`<p class="soft">Nothing to link yet. Add entries under ${T[o].t} first.</p>`}</fieldset>`}
   let c;
-  if(ty===area)c=`<textarea ${a}>${e(v)}</textarea>`;
+  if(ty===area)c=`<textarea ${a} maxlength="4000">${e(v)}</textarea>`;
   else if(ty==='select')c=`<select ${a}>${o.map(x=>opt(x,x)).join('')}</select>`;
   else if(ty==='ref')c=`<select ${a}>${opt('',p[o].length?'Choose one':'Nothing to link yet')}${p[o].map(x=>opt(x.id,label(o,x))).join('')}</select>`;
   else if(ty==='member')c=`<select ${a}>${opt('','Nobody yet')}${[...new Set([...p.team,...(v?[v]:[])])].map(x=>opt(x,x)).join('')}</select>`;
   else if(ty==='ten')c=`<input ${a} type="number" min="1" max="10" step="1" inputmode="numeric" value="${e(v)}">`;
   else if(ty==='money')c=`<input ${a} type="number" min="0" step="0.01" inputmode="decimal" value="${e(v)}">`;
-  else c=`<input ${a} type="${ty}" value="${e(v)}" autocomplete="off">`;
+  else c=`<input ${a} type="${ty}" maxlength="200" value="${e(v)}" autocomplete="off">`;
   return `<label for="${id}">${l}${hint}${c}</label>`;
 }
 const PF=[['name','Project name','text','',1],['challenge','What challenge are you working on?',area],['team','Team members',area,'One name per line. First names are enough.',1]];
-function openForm(f,v){
-  const p=cur(),fs=f.k?T[f.k].f:PF,x=f.id&&(f.k?find(p[f.k],f.id):find(db.projects,f.id));
-  if(f.id&&!x)return;
+const fieldsOf=f=>f.k?T[f.k].f:f.tid||f.id&&f.id===TP?.id?PF.slice(0,2):PF;   // a shared project's team comes from its members
+const projOf=id=>TP?.id===id?TP:find(db.projects,id);
+function openForm(f,v,msg){
+  const p=cur(),fs=fieldsOf(f),x=f.id&&(f.k?find(p[f.k],f.id):projOf(f.id));
+  if(f.id&&!x&&!v)return;
+  if(TP&&f.k&&f.id)f.base=x?JSON.stringify(dataOf(f.k,x)):'';
   v=v||(x?(f.k?x:{...x,team:x.team.join('\n')}):{date:day(),group:f.g,...(f.k?{}:{name:'',challenge:'',team:''})});
-  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':'New project'}</h2>${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" hidden></p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
+  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':f.tid?'New project for '+e(C.team(f.tid)?.name):'New project'}</h2>${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" ${msg?"":"hidden"}>${e(msg)}</p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
   form=f;
 }
-function values(){const o={},d=new FormData($('form'));for(const[k,,ty]of form.k?T[form.k].f:PF)o[k]=ty==='refs'?d.getAll(k):String(d.get(k)??'').trim();return o}
+function values(){const o={},d=new FormData($('form'));for(const[k,,ty]of fieldsOf(form))o[k]=ty==='refs'?d.getAll(k):String(d.get(k)??'').trim();return o}
 document.addEventListener('submit',ev=>{
-  ev.preventDefault();if(ev.target.id!=='form'||!form)return;
+  ev.preventDefault();if(SUBMIT[ev.target.id])return act(ev.target,SUBMIT[ev.target.id]);if(ev.target.id!=='form'||!form)return;
   const o=values(),f=form,fail=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
-  const need=(f.k?T[f.k].f:PF).find(a=>a[4]&&!o[a[0]]);
+  const need=fieldsOf(f).find(a=>a[4]&&!o[a[0]]);
   if(need)return fail('Fill in "'+need[1]+'" to save.');
   if(f.k==='loops'&&PN.indexOf(o.from)<=PN.indexOf(o.to))return fail('Choose an earlier phase to go back to.');
-  if(!f.k)o.team=[...new Set(o.team.split(/[\n,]/).map(s=>s.trim()).filter(Boolean))];
-  if(!f.k&&!o.team.length)return fail('Add at least one team member.');
+  if(f.base!==undefined&&TP){const x=find(TP[f.k],f.id),now=x?JSON.stringify(dataOf(f.k,x)):'';
+    if(now!==f.base){f.base=now;return fail(x?'A teammate changed this card while you were editing. Save again to replace their version, or cancel to keep it.':'A teammate deleted this card while you were editing. Save again to bring it back, or cancel.')}}
+  if(f.tid)return act(ev.target,async()=>{const id=await C.create(f.tid,o);dlg.close();await openTeam(id)});
+  if(!f.k&&o.team!==undefined)o.team=[...new Set(o.team.split(/[\n,]/).map(s=>s.trim()).filter(Boolean))];
+  if(!f.k&&o.team&&!o.team.length)return fail('Add at least one team member.');
   dlg.close();
   change(()=>{const p=cur();
-    if(f.k){const x=f.id&&find(p[f.k],f.id);if(x)Object.assign(x,o);else p[f.k].push({id:uid(),by:me(),...(f.k==='ideas'?{votes:[]}:{}),...o})}
-    else if(f.id)Object.assign(find(db.projects,f.id),o);
+    if(f.k){const x=f.id&&find(p[f.k],f.id);if(x)Object.assign(x,o);else p[f.k].push({id:f.id||uid(),by:me(),...(f.k==='ideas'?{votes:[]}:{}),...o})}
+    else if(f.id)Object.assign(projOf(f.id),o);
     else{const n=clean({...o,id:uid()});db.projects.push(n);db.cur=n.id;tabs={}}});
   if(!f.k&&!f.id)location.hash='overview';
 });
-function projects(){
-  show(`<div class="stackd"><h2 id="dt">Projects</h2><p class="soft">Saved only in this browser, on this device. Teammates can’t see your changes unless you send them a backup.</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
-  <div class="row"><button id="pnew" class="go" data-act="pnew">Start a new project</button><button data-act="psample">Add the sample</button></div>
+// Shows the menu at once, then again if the server has news and nothing has been typed yet.
+function projects(fresh){
+  if(C?.S.user&&fresh!==true){const was=JSON.stringify(C.S.teams);C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&JSON.stringify(C.S.teams)!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
+  show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
+  <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button><button data-act="psample">Add the sample</button></div>
   <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
   <label for="file">Open a backup file<input id="file" type="file" accept=".json,application/json"></label>
   <label for="paste">Or paste backup text<textarea id="paste"></textarea></label><p id="perr" class="gap" role="alert" hidden></p>
@@ -445,7 +477,91 @@ function projects(){
 function importText(s){
   let o;try{o=JSON.parse(s)}catch{}
   if(!o||typeof o!=='object'||!Array.isArray(o.interviews)||!Array.isArray(o.reqs)){$('perr').textContent='That is not a backup from this app. Check that you copied all of it.';$('perr').hidden=false;return}
-  const p=clean({...o,id:uid()});dlg.close();change(()=>{db.projects.push(p);db.cur=p.id});location.hash='overview';toast('Opened as a separate project');
+  const p=clean({...o,id:uid()});dlg.close();leaveTeam();change(()=>{db.projects.push(p);db.cur=p.id});location.hash='overview';toast('Opened as a separate project');
+}
+
+/* ---------- Accounts and teams (only when config.js is filled in) ---------- */
+const SYNC={saved:'Saved',saving:'Saving…',offline:'Not saved yet. Trying again…'};
+function syncText(){$('sync').textContent=TP?SYNC[C.S.status]:'';$('sync').className=TP&&C.S.status==='offline'?'gap':''}
+function leaveTeam(){if(!TP)return;C.close();TP=null;tundo=[];remember('')}
+function remember(id){try{localStorage.setItem('design-thinking-last',id)}catch{}}
+async function openTeam(id,stay){tundo=[];tabs={};TP=null;const ok=await C.open(id);rebuild();if(ok)remember(id);if(!stay&&location.hash!=='#overview')location.hash='overview';draw()}
+// Runs a server action from a dialog: locks the buttons, and shows any problem in place.
+async function act(el,fn){
+  const bs=[...el.querySelectorAll('button')],out=dlg.querySelector('#ferr,#perr');if(out)out.hidden=true;bs.forEach(b=>b.disabled=true);
+  try{await fn(el)}catch(x){const m=C.friendly(x);if(out?.isConnected){out.textContent=m;out.hidden=false;out.scrollIntoView({block:'nearest'})}else toast(m)}
+  finally{bs.forEach(b=>b.disabled=false)}}
+const err='<p id="ferr" class="gap" role="alert" hidden></p>',val=(f,n)=>f.elements[n].value.trim();
+const inp=(n,l,ty,x='')=>`<label for="a-${n}">${l}<input id="a-${n}" name="${n}" type="${ty}" required ${x}></label>`;
+function authDialog(m='in'){
+  const up=m==='up',fg=m==='forgot';
+  show(`<form id="${fg?'forgot':up?'signup':'signin'}"><h2 id="dt">${fg?'Reset your password':up?'Create an account':'Sign in'}</h2>
+  ${up?'<p class="soft">Teammates see your name and what you add, but not your email. Don’t put names or private details of the people you interview in the app.</p>'+inp('name','Your name','text','maxlength="60" autocomplete="name"'):''}
+  ${inp('email','Email','email','autocomplete="email"')}${fg?'':inp('pw',up?'Password <small>At least 8 characters</small>':'Password','password',up?'minlength="8" autocomplete="new-password"':'autocomplete="current-password"')}
+  ${err}<div class="row"><button class="go">${fg?'Send a reset link':up?'Create account':'Sign in'}</button><button type="button" data-act="close">Cancel</button></div>
+  <div class="row">${up||fg?'<button type="button" class="text" data-act="authgo" data-m="in">I have an account</button>':'<button type="button" class="text" data-act="authgo" data-m="up">Create an account</button><button type="button" class="text" data-act="authgo" data-m="forgot">Forgot your password?</button>'}</div></form>`)}
+function account(){
+  if(!C.S.user)return authDialog();
+  show(`<div class="stackd"><h2 id="dt">Your account</h2><p class="soft">Signed in as ${e(C.S.user.email)}. On a shared computer, sign out when you finish.</p><form id="rename" class="inline"><label for="a-name">Your name<input id="a-name" name="name" maxlength="60" required value="${e(C.S.name)}"></label><button>Save name</button></form>${err}<div class="row"><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`)}
+function teamsHtml(){
+  if(!C)return '';
+  if(!C.S.user)return '<div class="team"><h3>Work as a team</h3><p>Sign in to share a project and edit it together.</p><div class="row"><button class="go" data-act="acct">Sign in</button></div></div>';
+  return C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
+  <div>${l.map((p,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`).join('')||'<p>No projects yet.</p>'}</div>
+  <div class="row"><button id="tn-${i}" class="go" data-act="tnew" data-id="${e(t.id)}">Start a team project</button><span>Join code: <b>${e(t.code)}</b></span></div></div>`}).join('')+
+  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><p id="perr" class="gap" role="alert" hidden></p>`}
+function teamSettings(id){
+  const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted);
+  show(`<div class="stackd"><h2 id="dt">${e(t.name)}</h2><p>Give teammates this join code: <b>${e(t.code)}</b></p><p class="soft">Anyone with an account and this code can join and see everything the team has. ${t.owner?'Make a new code if it gets out.':''}</p>
+  <div class="row"><button data-act="tcopy" data-id="${e(id)}">Copy an invitation</button>${t.owner?`<button data-act="tcode" data-id="${e(id)}">Make a new code</button>`:''}</div>
+  <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(owner)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
+  ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`)}
+const sure=(b,q)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=q;return false};   // second click confirms
+const SUBMIT={
+  signin:async f=>{await C.signIn(val(f,'email'),f.elements.pw.value);dlg.close()},
+  signup:async f=>{const m=val(f,'email');if(await C.signUp(val(f,'name'),m,f.elements.pw.value))dlg.close();else show(`<div class="stackd"><h2 id="dt">Check your email</h2><p>We sent a link to ${e(m)}. Open it to finish, then sign in.</p><div class="row"><button data-act="close">Close</button></div></div>`)},
+  forgot:async f=>{await C.forgot(val(f,'email'));show('<div class="stackd"><h2 id="dt">Check your email</h2><p>If there is an account with that address, a reset link is on its way.</p><div class="row"><button data-act="close">Close</button></div></div>')},
+  newpw:async f=>{await C.setPassword(f.elements.pw.value);dlg.close();toast('Password changed')},
+  rename:async f=>{await C.rename(val(f,'name'));dlg.close();rebuild();draw();toast('Name saved')},
+  tjoin:async f=>{await C.joinTeam(val(f,'code'));projects();toast('You joined the team')},
+  tcreate:async f=>{const id=await C.createTeam(val(f,'tname'));teamSettings(id)}};
+const inDlg=(b,fn)=>act(b.closest('.stackd')||b,fn);
+const TEAM_ACT={
+  acct:account,authgo:d=>authDialog(d.m),signout:(d,b)=>inDlg(b,async()=>{await C.signOut();dlg.close()}),
+  topen:(d,b)=>inDlg(b,async()=>{await openTeam(d.id);dlg.close()}),
+  tnew:d=>openForm({tid:d.id}),tset:d=>teamSettings(d.id),
+  tdel:(d,b)=>sure(b,'Delete for the whole team?')&&inDlg(b,async()=>{await C.setDeleted(d.id,true);if(TP?.id===d.id){TP=null;tundo=[];remember('');draw()}projects();toast('Deleted. You can restore it in Team settings.')}),
+  trest:(d,b)=>inDlg(b,async()=>{await C.setDeleted(d.id,false);teamSettings(d.t);toast('Restored')}),
+  tcode:(d,b)=>inDlg(b,async()=>{await C.resetCode(d.id);teamSettings(d.id);toast('The old code no longer works')}),
+  tkick:(d,b)=>sure(b,d.sure)&&inDlg(b,async()=>{await C.removeMember(d.id,d.m);if(TP?.tid===d.id&&d.m===C.S.user.id){TP=null;tundo=[];remember('')}else rebuild();draw();teamSettings(d.id)}),
+  tcopy:d=>{const t=C.team(d.id);copy(`Join our team "${t.name}" in Design thinking studio.\n1. Open ${location.origin+location.pathname}\n2. Create an account or sign in.\n3. Click the project name, then enter this join code: ${t.code}`)},
+  copyto(d){const p=find(db.projects,d.id);show(`<div class="stackd"><h2 id="dt">Copy “${e(p.name)}” to a team</h2><p class="soft">The copy on this device stays as it is. In the team’s copy, every entry is shown as added by you, and votes start again.</p><div>${C.S.teams.map(t=>`<div class="proj"><b>${e(t.name)}</b><button data-act="copygo" data-id="${e(p.id)}" data-t="${e(t.id)}">Copy here</button></div>`).join('')}</div>${err}<div class="row"><button data-act="projects">Back</button></div></div>`)},
+  copygo:(d,b)=>inDlg(b,async()=>{const p=find(db.projects,d.id),en=LISTS.flatMap(k=>p[k].map(x=>({kind:k,id:x.id,data:dataOf(k,x)})));
+    for(const k in p.pugh)en.push({kind:'pugh',id:k,data:{v:p.pugh[k]}});
+    const id=await C.create(d.t,{name:p.name.slice(0,200),challenge:p.challenge,datum:p.datum,chosen:p.chosen,why:p.why},en);await openTeam(id);dlg.close();toast('Copied. Your team can open it now.')})};
+let clash=[];
+function nextClash(){
+  if(dlg.open||!clash.length||!TP)return;const c=clash.shift();
+  if(c.kind==='pugh'){toast(c.who+' changed that score first, so theirs was kept.');return nextClash()}
+  openForm({k:c.kind,id:c.id},c.data,c.deleted?'A teammate deleted this card before your change was saved. Save to bring it back with your version, or cancel.':c.who+' changed this card just before you did. This is your version. Save to replace theirs, or cancel to keep theirs.')}
+// A teammate's change redraws the page, unless you are in the middle of typing on it.
+function remote(){rebuild();if($('main').contains(document.activeElement)&&/TEXTAREA|SELECT|INPUT/.test(document.activeElement.tagName))later=true;else draw()}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!/TEXTAREA|SELECT|INPUT/.test(document.activeElement?.tagName))draw()},0));
+async function connect(){
+  const c=window.DT_CONFIG;if(!c?.url||!c.key||!window.makeCloud)return;
+  let role='';try{role=JSON.parse(atob(c.key.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role}catch{}
+  if(/^sb_secret_/.test(c.key)||role==='service_role'){$('warn').firstElementChild.textContent='Accounts are off: config.js contains a secret key. Replace it with the publishable key, and make a new secret key in Supabase, because this one may have been seen.';$('warn').hidden=false;return}
+  if(!window.supabase)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>no(new Error('Sign-in could not load'));document.head.append(s)});
+  C=window.makeCloud(window.supabase.createClient(c.url,c.key),{
+    changed:remote,status:syncText,error:m=>toast(m),conflict:x=>{clash.push(x);nextClash()},
+    gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project is no longer shared with you, or a teammate deleted it.')},
+    recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
+    async session(){
+      if(!C.S.user){TP=null;tundo=[];clash=[];return draw()}
+      let last='';try{last=localStorage.getItem('design-thinking-last')}catch{}
+      const has=C.S.teams.some(t=>t.projects.some(p=>p.id===last&&!p.deleted));
+      if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(!dlg.open||!$('newpw'))projects()}}});
+  draw();
 }
 
 /* ---------- Copy, download, toast ---------- */
@@ -466,20 +582,23 @@ function toast(m,u){clearTimeout(tt);const t=$('toast');t.replaceChildren(m);if(
 const ACT={
   tool:d=>open(d.k),add:d=>openForm({k:d.k,g:d.g}),edit:d=>openForm({k:d.k,id:d.id}),close:()=>dlg.close(),
   del(){const f=form;dlg.close();change(()=>{const p=cur();p[f.k]=p[f.k].filter(x=>x.id!==f.id)});toast('Deleted',1)},
-  vote:d=>change(()=>{const x=find(cur().ideas,d.id),m=me();x.votes=x.votes.includes(m)?x.votes.filter(v=>v!==m):[...x.votes,m]}),
+  vote:d=>change(()=>{const x=find(cur().ideas,d.id),m=myKey();x.votes=x.votes.includes(m)?x.votes.filter(v=>v!==m):[...x.votes,m]}),
   choose:d=>change(()=>{const p=cur();p.chosen=p.chosen===d.id?'':d.id}),
   prompt(){prompt++;draw()},
-  undo(){if(!undo.length)return;adopt(JSON.parse(undo.pop()));save();$('toast').hidden=true;draw()},
-  projects,pnew(){openForm({})},pedit:d=>openForm({id:d.id}),
-  popen(d){dlg.close();db.cur=d.id;tabs={};save();draw();location.hash='overview'},
-  pdel(d){dlg.close();change(()=>{db.projects=db.projects.filter(p=>p.id!==d.id)});toast('Project deleted',1)},
-  psample(){dlg.close();change(()=>{const p=sample();db.projects.push(p);db.cur=p.id});location.hash='overview'},
+  undo(){
+    if(TP){const d=tundo.pop();if(!d)return;$('toast').hidden=true;const now=snap(TP);if(d.some(x=>now.get(x.k)!==x.after)){toast('A teammate has changed this since, so it was not undone.');return draw()}
+      return send(d.map(x=>({k:x.k,before:x.after,after:x.before})))}
+    if(!undo.length)return;adopt(JSON.parse(undo.pop()));save();$('toast').hidden=true;draw()},
+  projects,pnew(){leaveTeam();openForm({})},pedit:d=>openForm({id:d.id}),
+  popen(d){dlg.close();leaveTeam();db.cur=d.id;tabs={};save();draw();location.hash='overview'},
+  pdel(d){dlg.close();leaveTeam();change(()=>{db.projects=db.projects.filter(p=>p.id!==d.id)});toast('Project deleted',1)},
+  psample(){dlg.close();leaveTeam();change(()=>{const p=sample();db.projects.push(p);db.cur=p.id});location.hash='overview'},
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
   pcopy:()=>copy(JSON.stringify(cur())),pimport:()=>importText($('paste').value),
   copyr:()=>copy($('rep').innerText,report(cur())),
   saver:()=>saveFile(slug(cur())+'-report.html',`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(cur().name)}</title><style>body{font:16px/1.5 sans-serif;max-width:800px;margin:40px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}</style></head><body>${report(cur())}</body></html>`,'text/html')
 };
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)ACT[b.dataset.act]?.(b.dataset)});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)(ACT[b.dataset.act]||TEAM_ACT[b.dataset.act])?.(b.dataset,b)});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='me'){db.me=t.value;save();draw()}
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
@@ -493,7 +612,8 @@ function start(s){
   if(!ok)ok=adopt(s?.db);
   if(!ok){const p=sample();db={cur:p.id,me:'Maya',projects:[p]}}
   tabs=s?.tabs||{};save();draw();$('nav-'+route())?.scrollIntoView({block:'nearest',inline:'center'});
-  if(s?.form)openForm(s.form,s.draft);
+  if(s?.form&&!s.form.tid&&!s.form.team)openForm(s.form,s.draft);
+  connect().catch(x=>toast(x.message+'. Check your connection and reload.'));
 }
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({db,tabs,form,draft:form&&$('form')?values():null}));
