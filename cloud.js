@@ -64,6 +64,8 @@ window.makeCloud = (sb, ui) => {
         id: c.id, kind: c.kind, target: c.target, body: c.body, done: c.done, teacher: c.from_instructor, mine: c.author_id === uid, at: c.created_at,
         by: t?.members.find(m => m.id === c.author_id)?.name || S.names.get(c.author_id) || (c.from_instructor ? 'Instructor' : 'Former member') })) };
   }
+  // Entries that came with a design challenge are nobody's own work.
+  const given = r => r.id.startsWith('given-');
   // Turns database rows into the nested project the screens use.
   function shape(pid, meta, all, votes, t) {
     const who = id => t?.members.find(m => m.id === id)?.name || 'Former member';
@@ -71,7 +73,7 @@ window.makeCloud = (sb, ui) => {
     const rows = [...all].filter(r => !r.deleted).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1));
     for (const r of rows) {
       if (r.kind === 'pugh') o.pugh[r.id] = r.data.v;
-      else (o[r.kind] ||= []).push({ ...r.data, id: r.id, by: who(r.created_by), votes: r.kind === 'ideas' ? [...votes.values()].filter(v => v.active && v.entry_id === r.id).map(v => v.user_id) : undefined });
+      else (o[r.kind] ||= []).push({ ...r.data, id: r.id, by: given(r) ? 'Supplied with the challenge' : who(r.created_by), votes: r.kind === 'ideas' ? [...votes.values()].filter(v => v.active && v.entry_id === r.id).map(v => v.user_id) : undefined });
     }
     return o;
   }
@@ -92,7 +94,7 @@ window.makeCloud = (sb, ui) => {
         if (!m || m.deleted) continue;
         const open = new Set(com.filter(c => c.project_id === pid && !c.done).map(c => key(c.kind, c.target)));
         out.push({ tid: t.id, id: pid, raw: shape(pid, m, mine, new Map(), t), open: open.size, last: Math.max(0, ...mine.map(r => Date.parse(r.updated_at))),
-          counts: t.members.map(u => [u.name, mine.filter(r => r.created_by === u.id && r.kind !== 'pugh').length]) });
+          counts: t.members.map(u => [u.name, mine.filter(r => r.created_by === u.id && r.kind !== 'pugh' && !given(r)).length]) });
       }
     }
     return out;

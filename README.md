@@ -38,7 +38,17 @@ An instructor can create a class. Teams that enter its code let the instructor r
 | Team leader | Whoever creates the team, until they hand it over | Manage members and codes, join a class |
 | Member | Anyone who joins with the team's code | Edit the team's projects, comment |
 
-Three practice projects are included: a jar opener, a desk lamp (industrial design) and a scissor jack (mechanical engineering). Their people, quotes and test results are made up. They are for learning the process, not designs to build.
+Four design challenges are included: medication reminders, food pantry sorting, moving loads up stairs and a lunch box. Only the challenge and the Empathize page are filled in, with made-up interviews. Teams complete the rest.
+
+Three demonstration projects are included as worked examples: a jar opener, a desk lamp (industrial design) and a scissor jack (mechanical engineering). Their people, quotes and test results are made up. They are for learning the process, not designs to build.
+
+## iPhone and iPad
+
+Open the site in Safari, tap Share, then Add to Home Screen, to use it like an app. A Home Screen app keeps its own storage, so projects saved only in Safari do not appear in it. Team projects appear after signing in.
+
+## References
+
+Each phase in the app lists the sources for its methods. The list is `CITE` and `REFS` in `index.html`.
 
 ## Files
 

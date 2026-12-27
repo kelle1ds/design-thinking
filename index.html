@@ -4,12 +4,20 @@
 <meta charset="utf-8">
 <title>Design thinking studio</title>
 <meta name="claude:search" content="A guided workspace that walks an engineering design team through six design thinking phases: empathize, define, ideate, prototype, test and implement. Teams record interviews, needs, requirements, ideas, a Pugh matrix, prototypes, tests and risks, then see how they connect and copy out a report. Colourful sticky notes on a cobalt wall. Also known as a capstone or senior design project tool.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#14151d" media="(prefers-color-scheme:dark)">
+<meta name="format-detection" content="telephone=no"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Design Studio">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Patrick+Hand&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#14151d);--ink:light-dark(#14151c,#f1f1f6);--soft:light-dark(#53556a,#b4b6c8);--line:light-dark(#d3d5e2,#3a3c4d);--panel:light-dark(#f3f3f8,#1f212c);--wall:light-dark(#2c46d6,#22338f);--link:light-dark(#2239b8,#a9b7ff);--pink:light-dark(#c4125c,#ff8ab8);--ok:light-dark(#0b6b4b,#7fe0b8);--note:#14151c}
+/* Older Safari has no light-dark(), so it gets plain values first. */
+:root{--bg:#fff;--ink:#14151c;--soft:#53556a;--line:#d3d5e2;--panel:#f3f3f8;--wall:#2c46d6;--link:#2239b8;--pink:#c4125c;--ok:#0b6b4b;--note:#14151c}
+@media(prefers-color-scheme:dark){:root{--bg:#14151d;--ink:#f1f1f6;--soft:#b4b6c8;--line:#3a3c4d;--panel:#1f212c;--wall:#22338f;--link:#a9b7ff;--pink:#ff8ab8;--ok:#7fe0b8;--note:#14151c}}
+@supports(color:light-dark(red,red)){:root{color-scheme:light dark;--bg:light-dark(#fff,#14151d);--ink:light-dark(#14151c,#f1f1f6);--soft:light-dark(#53556a,#b4b6c8);--line:light-dark(#d3d5e2,#3a3c4d);--panel:light-dark(#f3f3f8,#1f212c);--wall:light-dark(#2c46d6,#22338f);--link:light-dark(#2239b8,#a9b7ff);--pink:light-dark(#c4125c,#ff8ab8);--ok:light-dark(#0b6b4b,#7fe0b8);--note:#14151c}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:#0000}
+a,button,summary,label,select{touch-action:manipulation}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ul,ol,dl,dd{margin:0}
 h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
@@ -17,31 +25,36 @@ h2{font-size:26px;line-height:1.15;font-weight:800;letter-spacing:-.01em}
 h3{font-size:18px;line-height:1.3;font-weight:800}
 p{max-width:68ch;overflow-wrap:anywhere}
 a{color:var(--link)}
-.wrap{max-width:1240px;margin:auto;padding-inline:max(3vw,16px)}
+.wrap{max-width:1240px;margin:auto;padding-left:max(3vw,16px,env(safe-area-inset-left));padding-right:max(3vw,16px,env(safe-area-inset-right))}
 button,select,input,textarea{font:inherit;color:inherit}
 button,.btn{min-height:44px;padding:8px 16px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-weight:600;cursor:pointer}
-button:hover{border-color:var(--ink)}
+@media(hover:hover){button:hover{border-color:var(--ink)}}
 button.go{background:var(--wall);border-color:var(--wall);color:#fff}
-button.go:hover{filter:brightness(1.12)}
+@media(hover:hover){button.go:hover{filter:brightness(1.12)}}
 button.text{border-color:transparent;background:none;padding-inline:8px;color:var(--link)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 main:focus{outline:none}
 input:not([type=checkbox]),select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg)}
 textarea{min-height:88px;resize:vertical}
+select{-webkit-appearance:none;appearance:none;padding-right:32px;text-overflow:ellipsis;background-image:linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,#0000 50%);background-size:6px 6px;background-position:right 17px center,right 11px center;background-repeat:no-repeat}
+input[type=date]{-webkit-appearance:none;appearance:none}input::-webkit-date-and-time-value{text-align:left}
 small,.soft{color:var(--soft);font-size:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .push{margin-left:auto}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto;overscroll-behavior-x:contain}
 
-header .bar{padding-block:8px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+header{display:contents}
+header .bar{width:100%;padding-block:8px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 #projects{font-weight:800;text-align:left;max-width:100%}
 header label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}
-header select{width:auto;max-width:150px;color:var(--ink)}
-nav{border-block:1.5px solid var(--line)}
+header select{font-size:16px;width:auto;max-width:150px;color:var(--ink)}
+nav{border-block:1.5px solid var(--line);background:var(--bg)}
+@media(min-height:500px){nav{position:sticky;top:0;z-index:4}}
+nav .wrap::-webkit-scrollbar{display:none}
 nav .wrap{display:flex;gap:2px;scrollbar-width:none}
 nav a{flex:none;padding:12px 11px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
-nav a:hover{background:var(--panel)}
+@media(hover:hover){nav a:hover{background:var(--panel)}}
 nav a[aria-current]{border-color:var(--pink)}
 #warn{background:#ffe14d;color:var(--note);padding-block:10px}
 
@@ -52,7 +65,7 @@ nav a[aria-current]{border-color:var(--pink)}
 .next{background:#fff;color:var(--note);border-color:#fff}
 .wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:30px}
 .phase{display:flex;flex-direction:column;gap:8px;padding:16px 14px;min-height:196px;background:var(--c);color:var(--note);text-decoration:none;box-shadow:3px 6px 0 #0003;rotate:var(--r);transition:translate .15s}
-.phase:hover{translate:0 -5px}
+@media(hover:hover){.phase:hover{translate:0 -5px}}
 .phase b{font-size:21px;line-height:1.1;font-weight:800}
 .phase span{font:18px/1.2 'Patrick Hand',cursive}
 .phase i{margin-top:auto;font-style:normal;font-size:14px;font-weight:600}
@@ -67,6 +80,9 @@ nav a[aria-current]{border-color:var(--pink)}
 @media(max-width:560px){.wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase{min-height:176px;padding:13px 12px}}
 
 section{padding-block:clamp(26px,4vw,44px)}
+.refs{padding:0;list-style:none;display:grid;gap:12px;margin-top:14px}.refs li{max-width:80ch;font-size:15px;overflow-wrap:anywhere}.refs b{display:block}
+.steps a{padding-block:10px}
+main>section:last-child{padding-bottom:calc(clamp(26px,4vw,44px) + env(safe-area-inset-bottom))}
 section+section{border-top:1.5px solid var(--line)}
 .head{background:var(--c);color:var(--note);padding-block:clamp(24px,3.5vw,42px)}
 .head .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:end}
@@ -101,7 +117,7 @@ details ol,details ul{padding:0 0 14px 20px;max-width:72ch}
 .note p{font:20px/1.22 'Patrick Hand',cursive}
 .note small,.note .foot{color:#33343f}
 .note button{background:none;border-color:transparent;color:var(--note);padding-inline:7px}
-.note button:hover{border-color:var(--note)}
+@media(hover:hover){.note button:hover{border-color:var(--note)}}
 .note button[aria-pressed=true]{background:var(--note);color:#fff}
 .tag{display:inline-block;align-self:start;justify-self:start;padding:1px 9px;border-radius:5px;border:1.5px solid currentColor;font-size:14px;font-weight:600}
 .met{color:var(--ok)}.miss{color:var(--pink)}
@@ -127,17 +143,19 @@ th,td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1.5px so
 .who{display:grid;grid-template-columns:minmax(80px,140px) minmax(0,1fr) 34px;gap:12px;align-items:center;margin-top:8px}
 .who div{height:22px;background:var(--wall)}
 dialog{width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:22px;border:0;border-radius:12px;background:var(--bg);color:var(--ink)}
+dialog{overscroll-behavior:contain}@media(pointer:coarse){html:has(dialog[open]){overflow:hidden}}
+@media(max-width:560px){dialog{padding:18px 16px}.pugh{min-width:540px}.pugh th:first-child{width:132px;min-width:132px}}
 dialog::backdrop{background:#0b0c14a8}
 dialog form,dialog .stackd{display:grid;gap:15px}
 dialog label,dialog legend{font-weight:600}
 dialog label small{display:block;font-weight:400}
 dialog label>input,dialog label>select,dialog label>textarea{margin-top:5px;font-weight:400}
 fieldset{border:1.5px solid var(--line);border-radius:8px;padding:8px 14px;margin:0;max-height:210px;overflow:auto}
-fieldset label{display:flex;gap:10px;padding:8px 0;font-weight:400}
+fieldset label{display:flex;gap:10px;padding:10px 0;min-height:44px;font-weight:400}
 fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 .proj{display:flex;gap:8px;align-items:center;border-bottom:1.5px solid var(--line);padding-block:8px}
 .proj b{flex:1;overflow-wrap:anywhere}
-#toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:9;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);padding:6px 8px 6px 18px;border-radius:9px;min-height:52px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;z-index:9;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);background:var(--ink);color:var(--bg);padding:6px 8px 6px 18px;border-radius:9px;min-height:52px}
 [hidden]{display:none!important}
 .team{background:var(--panel);border-radius:8px;padding:14px 16px;display:grid;gap:10px}
 .team .proj:last-of-type{border-bottom:0}
@@ -324,6 +342,36 @@ function jack(){return clean({id:uid(),sample:true,name:'A safer scissor jack',c
  actions:[{task:'Test holding with a dry screw, then a greased one',owner:'Ben',due:day(4),status:'Doing',by:'Ben'},{task:'Run the 12 kN overload test behind a guard',owner:'Marcus',due:day(7),status:'To do',by:'Marcus'},{task:'Find out which jack safety standard applies where it will be sold',owner:'',due:'',status:'To do',by:'Marcus'},{task:'Try a larger ground plate on gravel',owner:'Ana',due:day(10),status:'To do',by:'Ana'}],
  risks:[{failure:'Greased screw lets the jack lower itself',effect:'The car drops while the wheel is off',cause:'Grease cuts the friction that holds the load, and the new bearing removed the friction under the washer',s:'10',o:'4',d:'7',action:'Test it greased and with vibration. Add a brake or a locking pin if it creeps.',by:'Ben'},{failure:'Someone goes under a car held only by the jack',effect:'Crushing injury or death',cause:'The jack looks strong enough to trust',s:'10',o:'3',d:'8',action:'Put a permanent warning on the arm: for changing a wheel only, never get under the car.',by:'Ana'},{failure:'Arms buckle sideways',effect:'The jack folds suddenly',cause:'Load off center, or the base on a slope',s:'10',o:'3',d:'5',action:'Test with the load 10 mm off center, and add ribs to the arms if they move.',by:'Marcus'}]})}
 
+/* Design challenges: only the challenge and Empathize are filled in. Teams do the rest.
+   Each is [key, title, field, challenge, interviews as [who, setting, quote, noticed], empathy map notes as [group, text]]. */
+const CHALLENGES=[
+['meds','Medication people remember','Electronics and human behavior','Help older adults who live alone take the right medication at the right time, without feeling watched or nagged. It has to work for someone who does not own a smartphone, cost $40 or less in parts, and keep working through a power cut.',
+ [['Retired bus driver, 74, takes seven pills a day','Their kitchen, 45 minutes','I don’t forget to take them. I forget whether I already took them.','Counted the pills left in a bottle to work out if the morning dose was gone. Keeps one bottle by the coffee maker and the rest in a bathroom cabinet.'],
+  ['Daughter who lives two hours from her father','Video call, 30 minutes','If I ask him every day, he stops answering the phone.','Checks an app that shows when his front door opens, and guesses the rest.'],
+  ['Community pharmacist, 15 years','Pharmacy, 25 minutes','People double up after a missed dose, and with some pills that is the dangerous part.','Fills weekly pill boxes by hand for 12 customers. Two of them could not open the lids.'],
+  ['Widow, 81, with low vision','Their living room, 40 minutes','The beeping one went in a drawer. It made me feel like a patient in my own house.','Sorts bottles by shape and by rubber bands around them, not by reading the labels.']],
+ [['Says','“I forget whether I already took them.”'],['Says','“It made me feel like a patient in my own house.”'],['Thinks','Asking for help is the first step to losing independence'],['Thinks','One missed pill probably does not matter'],['Does','Counts pills to check the last dose'],['Does','Ties the first dose to making coffee'],['Does','Puts a beeping reminder away in a drawer'],['Feels','Anxious when the day’s routine changes'],['Feels','Watched when family asks every day']]],
+['pantry','A faster food pantry','Process and service design','Help a volunteer-run food pantry sort donations quickly and safely, even when most of the volunteers are new. It has to fit in a 6 by 9 meter room that is cleared away every week, cost $300 or less to set up, and need no more than five minutes of training.',
+ [['Pantry coordinator, 9 years','At the pantry on sorting day, 2 hours','Every Saturday I train ten new people, and next Saturday I train ten more.','Was interrupted with a question about every two minutes. Answered “is this one still good?” 14 times in an hour.'],
+  ['First-time volunteer, college student','At the sorting table, 20 minutes','I didn’t want to throw out good food, so I put it in the maybe pile.','The maybe pile grew to four boxes, and nobody was in charge of it.'],
+  ['Volunteer, 68, comes every week','At the pantry, 30 minutes','The cans are the killer. By noon my back is finished.','Lifted full boxes from the floor to the table, then back to the floor. Each box moved four times before it was shelved.'],
+  ['Parent who visits the pantry twice a month','Waiting area, 25 minutes','I take what I’m given, even when I know we can’t eat it.','Handed back two items that contained nuts. The allergy labels faced the back of the shelf.']],
+ [['Says','“I put it in the maybe pile.”'],['Says','“By noon my back is finished.”'],['Thinks','If I ask again, I will look foolish'],['Thinks','Wasting food is worse than being slow'],['Does','Moves the same box four times'],['Does','Asks the coordinator instead of reading the sign'],['Does','Takes food the family cannot eat'],['Feels','Worried about making someone ill'],['Feels','Proud when the shelves are full']]],
+['stairs','Heavy loads up the stairs','Mechanical engineering','Help one person move a 60 kg load up a flight of stairs without hurting themselves or damaging the building. It has to work on stairs 900 mm wide with a turn at the landing, stay under control if the person lets go, and fit in a small van.',
+ [['Appliance delivery driver, 12 years','Ride-along, 3 hours','Going up is hard. Coming down is what scares me.','Pulled a loaded hand truck up backward, one step at a time, and rested it against a leg between steps.'],
+  ['Café owner who gets drinks deliveries in the basement','At the café, 30 minutes','I carry the kegs down myself because the driver won’t.','The edges of the wooden steps were chipped. Used an old mattress at the bottom as a stopper.'],
+  ['Physical therapist who treats warehouse staff','Clinic, 35 minutes','It is rarely the weight. It is the twist at the landing.','Showed how people bend and turn at the same moment when the stairs change direction.'],
+  ['Building manager, four floors and no elevator','Stairwell walk, 40 minutes','Every move costs me a wall repair.','Pointed out dents at the same height on every landing. The steps are 170 to 195 mm high in the same building.']],
+ [['Says','“Coming down is what scares me.”'],['Says','“It is the twist at the landing.”'],['Thinks','Waiting for a second person takes too long'],['Thinks','I have done this for years, so it will be fine'],['Does','Rests the load against a leg between steps'],['Does','Pulls the load up while walking backward'],['Does','Bends and turns at the same moment on the landing'],['Feels','Out of control on the way down'],['Feels','Pressed for time by the next delivery']]],
+['lunch','A lunch box worth carrying','Industrial design','Design a reusable lunch container that adults are happy to carry, use and wash every day. It has to survive a drop from a table when full, stay sealed on its side in a bag, and be made from materials that can be separated for recycling.',
+ [['Nurse who works 12-hour shifts','Break room, 25 minutes','I have eight minutes to eat, and I spend two of them on the lid.','Pried the lid up with a spoon. Ate straight from the container, standing up.'],
+  ['Office worker who bikes to work','Their desk, 30 minutes','One soup, one laptop. Never again.','Carries lunch in a bag inside another bag. Brings only dry food since the leak.'],
+  ['Parent who washes lunch boxes for four people','Their kitchen, 40 minutes','The seal is where it gets disgusting.','Used a toothpick to clean the groove. Has a drawer with 11 bases and 6 lids that fit.'],
+  ['Graduate student who buys lunch most days','Campus, 20 minutes','It smells like last week, and it looks like I’m in third grade.','Owns a good container but leaves it at home. Hides the box in a tote bag on the days they bring it.']],
+ [['Says','“One soup, one laptop. Never again.”'],['Says','“It looks like I’m in third grade.”'],['Thinks','It will leak sooner or later'],['Thinks','Buying lunch is easier than washing up'],['Does','Wraps the container in a second bag'],['Does','Cleans the seal with a toothpick'],['Does','Keeps lids that no longer match anything'],['Feels','Embarrassed to be seen with it'],['Feels','Rushed during a short break']]]];
+const SUPPLIED='Supplied with the challenge',given=x=>x.id.startsWith('given-');
+const challenge=([,name,,brief,iv,em])=>clean({id:uid(),name,challenge:brief,interviews:iv.map(([who,setting,quote,saw],i)=>({id:'given-i'+i,by:SUPPLIED,who,setting:setting+' (made-up interview)',quote,saw})),empathy:em.map(([group,text],i)=>({id:'given-e'+i,by:SUPPLIED,group,text}))});
+
 const KEY='design-thinking-studio-v1';
 let db,tabs={},undo=[],stored=true;
 let C=null,TP=null,tundo=[],later=false;   // C: accounts and syncing. TP: the open team project, if any.
@@ -356,12 +404,16 @@ const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not
 const goBtn=(k,txt,cls='')=>`<button id="go-${k}-${cls}" class="${cls}" data-act="tool" data-k="${k}">${txt}</button>`;
 const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':h==='admin'&&C?.S.role.developer?'admin':'overview'};
 
-// Practice projects, listed on every Overview except an instructor's: near the top of a sample, at the end of real work.
+// Both lists are on every Challenge page except an instructor's: near the top of a sample, at the end of real work.
 const PRACTICE=[['jar','Easier jar opening','Everyday products','Help people with weak or painful hands open jars on their own.',sample],
  ['lamp','A desk lamp worth keeping','Industrial design','Design a lamp that feels good to use, looks right when it is off, and can be repaired.',lamp],
  ['jack','A safer scissor jack','Mechanical engineering','Design a car jack that a nervous first-time user can turn without strain and trust to hold.',jack]];
 const practised=n=>db.projects.find(x=>x.sample&&x.name===n);
-function practice(p){return `<section id="practice"><div class="wrap"><div class="tool"><div><h2>Practice projects</h2><p>Made-up examples to explore or finish. Your copy is saved only in this browser.</p></div></div>
+const begun=n=>db.projects.find(x=>!x.sample&&x.name===n),teamsNow=()=>C?.S.user?C.S.teams:[];
+const shared=(t,n)=>t.projects.find(x=>!x.deleted&&x.name===n);
+function challenges(p){return `<section id="challenges"><div class="wrap"><div class="tool"><div><h2>Design challenges</h2><p>The challenge and the Empathize page are done for you, with made-up interviews. Your team completes the rest, from Define to Implement.</p>${teamsNow().length?'':'<p class="soft">Working as a team? Sign in, then create or join your team first, so everyone shares one copy.</p>'}</div></div>
+  <div class="list">${CHALLENGES.map(([k,n,f,t])=>{const go=teamsNow().length?'Start':begun(n)?'Continue':'Start';return `<div class="card"><small>${f}</small><h3>${n}</h3><p>${t.slice(0,t.indexOf('. ')+1)}</p><div class="foot">${p.name===n&&!teamsNow().length?'<span>Open now</span>':`<button id="ch-${k}" data-act="chal" data-w="${k}" aria-label="${go}: ${n}">${go}</button>`}</div></div>`}).join('')}</div></div></section>`}
+function practice(p){return challenges(p)+`<section id="practice"><div class="wrap"><div class="tool"><div><h2>Demonstration projects</h2><p>Worked examples that reach every phase, with a few steps left to finish. Your copy is saved only in this browser.</p></div></div>
   <div class="list">${PRACTICE.map(([k,n,f,t])=>`<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!TP&&p.sample&&p.name===n?'<span>Open now</span>':`<button id="pr-${k}" data-act="practise" data-w="${k}" aria-label="${practised(n)?'Continue':'Open'}: ${n}">${practised(n)?'Continue':'Open'}</button>`}</div></div>`).join('')}</div></div></section>`}
 
 function home(p){
@@ -370,11 +422,11 @@ function home(p){
   const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+.5)*100,b=(PN.indexOf(l.to)+.5)*100,d=44+i%3*12;
     return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/6}%"></em>${i===0?`<span style="left:${(a+b)/12}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
   return `<div class="hero"><div class="wrap"><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
-  <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
+  <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${!p.ro&&p.interviews.some(given)?'<small>The interviews and empathy map came with this challenge and are made up. The rest is yours. Talk to real people too, and add what you learn.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
   <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
   ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
   ${!TP&&p.sample?practice(p):''}<section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
-  ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>${p.ro||!TP&&p.sample?'':practice(p)}`;
+  ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>${p.ro||!TP&&p.sample?'':practice(p)}${refs('overview')}`;
 }
 
 function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><span class="push">${cbtn(k,x.id)}<button id="ed-${e(x.id)}" class="text" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></span></div>`}
@@ -466,11 +518,40 @@ function pugh(p){
   <tr><th scope="row">Your choice</th>${c.map(x=>`<td><button id="ch-${e(x.id)}" class="${p.chosen===x.id?'go':''}" data-act="choose" data-id="${e(x.id)}" aria-pressed="${p.chosen===x.id}">${p.chosen===x.id?'Chosen':'Choose'}</button></td>`).join('')}</tr></tfoot></table></div>
   <label style="display:block;max-width:680px;margin-top:20px"><b>Why did you choose it?</b><textarea id="why" data-set="why" placeholder="Explain it in a sentence or two, especially if it did not have the highest total.">${e(p.why)}</textarea></label>`;
 }
+/* Credit for the methods. Each is [what it covers, citation, link]. Every one was checked against the source or a library record. */
+const CITE={
+ guide:['Hasso Plattner Institute of Design at Stanford. (2010). <i>An introduction to design thinking: Process guide</i>. Stanford University.','https://web.stanford.edu/~mshanks/MichaelShanks/files/509554.pdf'],
+ bootleg:['Hasso Plattner Institute of Design at Stanford. (2010). <i>Bootcamp bootleg</i>. Stanford University. Updated in 2018 as the <i>Design thinking bootleg</i>.','https://dschool.stanford.edu/resources/design-thinking-bootleg'],
+ nng:['Gibbons, S. (2016, July 31). <i>Design thinking 101</i>. Nielsen Norman Group.','https://www.nngroup.com/articles/design-thinking/'],
+ brown:['Brown, T. (2008). Design thinking. <i>Harvard Business Review, 86</i>(6), 84–92.','https://hbr.org/2008/06/design-thinking'],
+ game:['Gray, D., Brown, S., & Macanufo, J. (2010). <i>Gamestorming: A playbook for innovators, rulebreakers, and changemakers</i>. O’Reilly Media.','https://gamestorming.com/empathy-mapping/'],
+ berger:['Berger, W. (2012, September). The secret phrase top innovators use. <i>Harvard Business Review</i>.','https://hbr.org/2012/09/the-secret-phrase-top-innovato'],
+ ulrich:['Ulrich, K. T., Eppinger, S. D., & Yang, M. C. (2020). <i>Product design and development</i> (7th ed.). McGraw-Hill.','https://www.mheducation.com/highered/product/product-design-development-ulrich-eppinger/M9781260043655.html'],
+ clegg:['Clegg, D., & Barker, R. (1994). <i>CASE method fast-track: A RAD approach</i>. Addison-Wesley.'],
+ osborn:['Osborn, A. F. (1953). <i>Applied imagination</i>. Charles Scribner’s Sons.'],
+ eberle:['Eberle, R. F. (1971). <i>Scamper: Games for imagination development</i>. D.O.K. Publishers.'],
+ pugh81:['Pugh, S. (1981). Concept selection: A method that works. In V. Hubka (Ed.), <i>Review of design methodology: Proceedings of the International Conference on Engineering Design</i> (pp. 497–506). Heurista.'],
+ pugh91:['Pugh, S. (1991). <i>Total design: Integrated methods for successful product engineering</i>. Addison-Wesley.'],
+ houde:['Houde, S., & Hill, C. (1997). What do prototypes prototype? In M. Helander, T. K. Landauer, & P. Prabhu (Eds.), <i>Handbook of human-computer interaction</i> (2nd ed., pp. 367–381). Elsevier.','https://doi.org/10.1016/B978-044481862-1.50082-0'],
+ mil:['U.S. Department of Defense. (1949). <i>Procedures for performing a failure mode, effects and criticality analysis</i> (MIL-P-1629).'],
+ aiag:['Automotive Industry Action Group & Verband der Automobilindustrie. (2019). <i>AIAG & VDA FMEA handbook</i>.','https://aiag.org/FMEA']};
+const REFS={
+ overview:[['The six phases','nng'],['The first five phases, and going back between them','guide'],['Design thinking in business and engineering','brown']],
+ empathize:[['The Empathize phase','guide'],['Interview notes: asking for stories and asking why','bootleg'],['Empathy map, developed by Dave Gray at XPLANE','game'],['Empathy map with Says, Thinks, Does and Feels','bootleg']],
+ define:[['The Define phase','guide'],['Need statement: who needs what, and why','bootleg'],['“How might we” questions, traced to Min Basadur at Procter & Gamble','berger'],['Requirements with a measure and a target','ulrich'],['Must, Should and Could priorities (MoSCoW), by Dai Clegg','clegg']],
+ ideate:[['The Ideate phase','guide'],['Brainstorming, and holding back judgment','osborn'],['Idea prompts: seven of the ten follow SCAMPER, which builds on Osborn’s questions','eberle'],['Concept comparison, by Stuart Pugh','pugh81'],['More on the Pugh method','pugh91']],
+ prototype:[['The Prototype phase, and one question for each prototype','guide'],['Matching a prototype to the question it answers','houde']],
+ test:[['The Test phase, and returning to earlier phases','guide'],['Feedback grid','bootleg'],['Testing against measurable requirements','ulrich']],
+ implement:[['The Implement phase','nng'],['Risks: failure mode and effects analysis (FMEA)','mil'],['FMEA today. This handbook replaces the priority number used here with an action priority rating','aiag']]};
+const NOTE={ideate:'The original source of voting with dots or marks is not known. The 3, 2, 1 weights in the concept comparison are this app’s own choice.',overview:'This app is independent. The people and organizations credited here have not reviewed or endorsed it.'};
+function refs(k){return `<section id="refs"><div class="wrap"><h2>References</h2><p class="soft" style="margin-top:6px">${k==='overview'?'Where this process comes from. Each phase lists the sources for its own tools.':'Credit for the methods on this page.'}</p>
+  <ul class="refs">${REFS[k].map(([what,c])=>`<li><b>${what.replace(/&/g,'&amp;')}</b>${CITE[c][0].replace(/ & /g,' &amp; ')}${CITE[c][1]?` <a href="${CITE[c][1]}" target="_blank" rel="noopener">${CITE[c][1].includes('doi.org')?'Open the DOI':'Open the source'}</a>`:''}</li>`).join('')}</ul>${NOTE[k]?`<p class="soft" style="margin-top:14px">${NOTE[k]}</p>`:''}</div></section>`}
+
 function phase(h,p){
   const k=h.tools.includes(tabs[h.id])?tabs[h.id]:h.tools[0],i=PH.indexOf(h),nx=PH[i+1];
   return `<div class="head" style="--c:${h.c}"><div class="wrap"><div><h1>${h.t}</h1><p>${h.d}</p></div><div><h3 style="margin-bottom:8px">Before you move on</h3><ul class="checks">${h.ck.map(c=>`<li>${tick(c[2](p))}<span>${c[0]}</span></li>`).join('')}</ul></div></div></div>
   <section><div class="wrap"><div class="tabs">${h.tools.map(t=>`<button id="tab-${t}" data-act="tool" data-k="${t}" aria-pressed="${t===k}">${T[t].t}</button>`).join('')}<span class="push">${cbtn('phase',h.id,'Comment on this phase')}</span></div>${toolView(k,p,h)}</div></section>
-  <section class="noprint"><div class="wrap row">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
+  ${refs(h.id)}<section class="noprint"><div class="wrap row steps">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
 }
 function gaps(p){const g=[];
   const add=(n,one,many)=>n&&g.push(n+' '+(n===1?one:many));
@@ -503,7 +584,7 @@ function report(p){
   <h2>Remaining work</h2>${tbl(['Task','Owner','Due','Status'],[...p.actions].sort(T.actions.sort).filter(a=>a.status!=='Done').map(a=>[a.task,a.owner||'Nobody yet',nice(a.due)||'No date yet',a.status]))}`;
 }
 function reportView(p){
-  const n={};p.team.forEach(t=>n[t]=0);LISTS.forEach(k=>p[k].forEach(x=>{if(x.by)n[x.by]=(n[x.by]||0)+1}));const mx=Math.max(1,...Object.values(n));
+  const n={};p.team.forEach(t=>n[t]=0);LISTS.forEach(k=>p[k].forEach(x=>{if(x.by&&!given(x))n[x.by]=(n[x.by]||0)+1}));const mx=Math.max(1,...Object.values(n));
   return `<section class="noprint"><div class="wrap"><div class="tool" style="margin:0"><div><h2>Draft report</h2><p>Built from what the team has recorded. Copy it into Word or Google Docs and write the story around it.</p></div><div class="row"><button id="copyr" class="go" data-act="copyr">Copy the report</button>${canSave?'<button id="saver" data-act="saver">Download it</button>':''}</div></div></div></section>
   <section><div class="wrap"><article class="report" id="rep">${report(p)}</article></div></section>
   <section class="noprint"><div class="wrap"><h2>Entries by team member</h2><p style="margin:6px 0 14px">This counts who added each entry. It says nothing about quality, or work done outside the app.</p>${Object.entries(n).map(([k,v])=>`<div class="who"><span>${e(k)}</span><div style="width:${v/mx*100}%"></div><b>${v}</b></div>`).join('')}</div></section>`;
@@ -514,7 +595,7 @@ function draw(){
   const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
-  $('nav').innerHTML=[['overview','Overview'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
+  $('nav').innerHTML=[['overview','Challenge'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
   $('main').innerHTML=r==='admin'?adminView():inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
   if(p.ro&&!inClass){for(const b of $('main').querySelectorAll('[data-act=add],[data-act=edit]'))b.remove();for(const b of $('main').querySelectorAll('[data-act=vote],[data-act=choose],[data-set],[data-cell]'))b.disabled=true}
   if(f&&!dlg.open)$(f)?.focus({preventScroll:true});
@@ -573,8 +654,8 @@ document.addEventListener('submit',ev=>{
 // Shows the menu at once, then again if the server has news and nothing has been typed yet.
 function projects(fresh){
   if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.classes,C.S.role,C.S.waiting]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
-  show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
-  <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button></div><h3>Practice projects</h3><p class="soft">Made-up examples to explore or finish.</p><div class="row"><button id="ps-jar" data-act="psample">Add the jar opener</button><button id="ps-lamp" data-act="psample" data-w="lamp">Add the desk lamp (industrial design)</button><button id="ps-jack" data-act="psample" data-w="jack">Add the scissor jack (engineering)</button></div>
+  show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.${IOS&&!navigator.standalone?' Safari may clear it if you stay away for a week or more, so sign in and use a team project, or download a backup.':''}</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
+  <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button></div><h3>Demonstration projects</h3><p class="soft">Made-up examples to explore or finish.</p><div class="row"><button id="ps-jar" data-act="psample">Add the jar opener</button><button id="ps-lamp" data-act="psample" data-w="lamp">Add the desk lamp (industrial design)</button><button id="ps-jack" data-act="psample" data-w="jack">Add the scissor jack (engineering)</button></div>
   <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
   <label for="file">Open a backup file<input id="file" type="file" accept=".json,application/json"></label>
   <label for="paste">Or paste backup text<textarea id="paste"></textarea></label><p id="perr" class="gap" role="alert" hidden></p>
@@ -591,6 +672,7 @@ const SYNC={saved:'Saved',saving:'Saving…',offline:'Not saved yet. Trying agai
 function syncText(){$('sync').textContent=TP?SYNC[C.S.status]:'';$('sync').className=TP&&C.S.status==='offline'?'gap':''}
 function leaveTeam(){if(!TP)return;C.close();TP=null;tundo=[];remember('')}
 function remember(id){try{localStorage.setItem('design-thinking-last',id)}catch{}}
+function soloChallenge(c){const has=begun(c[1]);leaveTeam();if(has){db.cur=has.id;tabs={};save();draw()}else change(()=>{const p=challenge(c);db.projects.push(p);db.cur=p.id;tabs={}});location.hash='overview';scrollTo(0,0)}
 async function openTeam(id,stay){tundo=[];tabs={};TP=null;const ok=await C.open(id);rebuild();if(ok)remember(id);if(!stay&&location.hash!=='#overview')location.hash='overview';draw()}
 // Runs a server action from a dialog: locks the buttons, and shows any problem in place.
 async function act(el,fn){
@@ -615,13 +697,13 @@ function teamsHtml(){
   return (C.S.role.developer?`<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${C.S.waiting?`, ${plural(C.S.waiting,'request')} waiting`:''}</button></div></div>`:'')+(C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
   <div>${l.map((p,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`).join('')||'<p>No projects yet.</p>'}</div>
   <div class="row"><button id="tn-${i}" class="go" data-act="tnew" data-id="${e(t.id)}">Start a team project</button><span>Join code: <b>${e(t.code)}</b></span></div></div>`}).join('')+
-  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>${C.S.role.instructor?'Create a class':'Are you an instructor?'}</summary>${C.S.role.instructor?`<form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form>`:C.S.role.asked_at?'<p style="padding-bottom:14px">Your request is waiting for approval. Open this menu again later to check.</p>':'<p>Instructors create classes, read their teams’ work and comment on it. The site’s developer approves each one, and will see your name and email.</p><div style="padding:10px 0 14px"><button id="iask" data-act="iask">Ask for instructor access</button></div>'}</details><p id="perr" class="gap" role="alert" hidden></p>`}
+  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>${C.S.role.instructor?'Create a class':'Are you an instructor?'}</summary>${C.S.role.instructor?`<form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form>`:C.S.role.asked_at?'<p style="padding-bottom:14px">Your request is waiting for approval. Open this menu again later to check.</p>':'<p>Instructors create classes, read their teams’ work and comment on it. The site’s developer approves each one, and will see your name and email.</p><div style="padding:10px 0 14px"><button id="iask" data-act="iask">Ask for instructor access</button></div>'}</details><p id="perr" class="gap" role="alert" hidden></p>`}
 function teamSettings(id){
   const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted);
   show(`<div class="stackd"><h2 id="dt">${e(t.name)}</h2><p>Give teammates this join code: <b>${e(t.code)}</b></p><p class="soft">Anyone with an account and this code can join and see everything the team has. ${t.owner?'Make a new code if it gets out.':''}</p>
   <div class="row"><button data-act="tcopy" data-id="${e(id)}">Copy an invitation</button>${t.owner?`<button data-act="tcode" data-id="${e(id)}">Make a new code</button>`:''}</div>
   <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(team leader)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tlead" data-id="${e(id)}" data-m="${e(m.id)}">Make leader</button><button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
-  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${t.paused?'The class is paused, so its instructor can’t see your work now.':e(t.instructor)+' can read everything the team records and comment on it.'}</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s leader can enter a class code here.</p>'}
+  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${t.paused?'The class is paused, so its instructor can’t see your work now.':e(t.instructor)+' can read everything the team records and comment on it.'}</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s leader can enter a class code here.</p>'}
   ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`)}
 const sure=(b,q)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=q;return false};   // second click confirms
 const SUBMIT={
@@ -659,9 +741,12 @@ const TEAM_ACT={
   tkick:(d,b)=>sure(b,d.sure)&&inDlg(b,async()=>{await C.removeMember(d.id,d.m);if(TP?.tid===d.id&&d.m===C.S.user.id){TP=null;tundo=[];remember('')}else rebuild();draw();teamSettings(d.id)}),
   tcopy:d=>{const t=C.team(d.id);copy(`Join our team "${t.name}" in Design thinking studio.\n1. Open ${location.origin+location.pathname}\n2. Create an account or sign in.\n3. Click the project name, then enter this join code: ${t.code}`)},
   copyto(d){const p=find(db.projects,d.id);show(`<div class="stackd"><h2 id="dt">Copy “${e(p.name)}” to a team</h2><p class="soft">The copy on this device stays as it is. In the team’s copy, every entry is shown as added by you, and votes start again.</p><div>${C.S.teams.map(t=>`<div class="proj"><b>${e(t.name)}</b><button data-act="copygo" data-id="${e(p.id)}" data-t="${e(t.id)}">Copy here</button></div>`).join('')}</div>${err}<div class="row"><button data-act="projects">Back</button></div></div>`)},
-  copygo:(d,b)=>inDlg(b,async()=>{const p=find(db.projects,d.id),en=LISTS.flatMap(k=>p[k].map(x=>({kind:k,id:x.id,data:dataOf(k,x)})));
+  copygo:(d,b)=>inDlg(b,async()=>{await toTeam(d.t,find(db.projects,d.id));dlg.close();toast('Copied. Your team can open it now.')}),
+  chalteam:(d,b)=>inDlg(b,async()=>{const c=CHALLENGES.find(x=>x[0]===d.w);await C.loadTeams();const t=C.team(d.t),on=t&&shared(t,c[1]);
+    if(on)await openTeam(on.id);else await toTeam(d.t,challenge(c));dlg.close();scrollTo(0,0);toast(on?'Your team already started this one, so here it is.':'Started. Your team can open it now.')})};
+async function toTeam(tid,p){const en=LISTS.flatMap(k=>p[k].map(x=>({kind:k,id:x.id,data:dataOf(k,x)})));
     for(const k in p.pugh)en.push({kind:'pugh',id:k,data:{v:p.pugh[k]}});
-    const id=await C.create(d.t,{name:p.name.slice(0,200),challenge:p.challenge,datum:p.datum,chosen:p.chosen,why:p.why},en);await openTeam(id);dlg.close();toast('Copied. Your team can open it now.')})};
+    const id=await C.create(tid,{name:p.name.slice(0,200),challenge:p.challenge,datum:p.datum,chosen:p.chosen,why:p.why},en);await openTeam(id)}
 let clash=[];
 function nextClash(){
   if(dlg.open||!clash.length||!TP)return;const c=clash.shift();
@@ -690,9 +775,13 @@ async function connect(){
 /* ---------- Copy, download, toast ---------- */
 let canSave=!window.claude,downloads=null,tt;
 if(window.claude?.use)window.claude.use('downloads').then(d=>{if(d){downloads=d;canSave=true;if(db)draw()}}).catch(()=>{});
+// iPhones and iPads. A Home Screen app there cannot download, so it offers the share sheet, which has Save to Files.
+const IOS='standalone' in navigator;
+if(IOS)navigator.storage?.persist?.().catch(()=>{});
 const slug=p=>p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'project';
 async function saveFile(filename,text,type){
   try{if(downloads)await downloads.save({filename,data:new Blob([text],{type})});
+    else if(IOS&&navigator.standalone&&navigator.canShare){const f=new File([text],filename,{type});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f]}).catch(x=>{if(x.name!=='AbortError')throw x})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
   catch{toast('The file was not saved. Try copying instead.')}}
 async function copy(text,html){
@@ -715,6 +804,9 @@ const ACT={
   projects,pnew(){leaveTeam();openForm({})},pedit:d=>openForm({id:d.id}),
   popen(d){dlg.close();leaveTeam();db.cur=d.id;tabs={};save();draw();location.hash='overview'},
   pdel(d){dlg.close();leaveTeam();change(()=>{db.projects=db.projects.filter(p=>p.id!==d.id)});toast('Project deleted',1)},
+  chal(d){const c=CHALLENGES.find(x=>x[0]===d.w),ts=teamsNow();if(!ts.length)return soloChallenge(c);
+    show(`<div class="stackd"><h2 id="dt">Start “${c[1]}”</h2><p class="soft">Choose who will work on it. A team shares one copy.</p><div>${ts.map((t,i)=>`<div class="proj"><b>${e(t.name)}</b><button id="ct-${i}" data-act="chalteam" data-w="${c[0]}" data-t="${e(t.id)}">${shared(t,c[1])?'Continue':'Start'}</button></div>`).join('')}<div class="proj"><b>Just me, on this device</b><button id="ct-me" data-act="chalme" data-w="${c[0]}">${begun(c[1])?'Continue':'Start'}</button></div></div>${err}<div class="row"><button data-act="close">Cancel</button></div></div>`)},
+  chalme(d){dlg.close();soloChallenge(CHALLENGES.find(x=>x[0]===d.w))},
   practise(d){const[,n,,,make]=PRACTICE.find(x=>x[0]===d.w),has=practised(n);leaveTeam();if(has){db.cur=has.id;tabs={};save();draw()}else change(()=>{const p=make();db.projects.push(p);db.cur=p.id;tabs={}});location.hash='overview';scrollTo(0,0)},
   psample(d){dlg.close();leaveTeam();change(()=>{const p=d.w==='lamp'?lamp():d.w==='jack'?jack():sample();db.projects.push(p);db.cur=p.id});location.hash='overview'},
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
