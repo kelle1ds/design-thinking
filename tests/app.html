@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Two-user app tests</title>
+<style>body{font:15px/1.45 system-ui;margin:16px}.f{color:#b00020;font-weight:700}div{display:flex;gap:12px}iframe{flex:1;height:760px;border:1px solid #888}</style></head><body>
+<h1>Two-user app tests</h1><p id="sum">Running…</p><div id="frames"></div><ol id="out"></ol>
+<script type="module">
+import { makeDb } from './pg.js';
+import { makeServer } from './fake-supabase.js';
+const res = [], wait = ms => new Promise(r => setTimeout(r, ms));
+const log = (name, ok, extra = '') => { res.push({ name, ok, extra }); const li = document.createElement('li'); li.textContent = (ok ? 'Pass: ' : 'FAIL: ') + name + (ok ? '' : ' (' + extra + ')'); if (!ok) li.className = 'f'; document.getElementById('out').append(li); };
+const until = async (f, ms = 3000) => { for (const t = Date.now(); Date.now() - t < ms;) { try { const v = f(); if (v) return v; } catch {} await wait(20); } return false; };
+const check = async (name, f, extra) => { const v = await until(f); log(name, !!v, v ? '' : (extra ? extra() : 'timed out')); return v; };
+try {
+  const base = await makeDb(), server = await makeServer(base), html = await (await fetch('../index.html', { cache: 'no-store' })).text(), code = await (await fetch('../cloud.js', { cache: 'no-store' })).text();
+  async function launch(store = {}) {
+    const c = server.createClient(), f = document.createElement('iframe'); document.getElementById('frames').append(f);
+    const w = f.contentWindow, errors = [];
+    w.HOOK = { client: c, store, errors };
+    // Each copy gets its own storage and client, as if on its own computer.
+    const boot = `<script>{const h=window.HOOK;Object.defineProperty(window,'localStorage',{value:{getItem:k=>h.store[k]??null,setItem:(k,v)=>{h.store[k]=String(v)},removeItem:k=>{delete h.store[k]}}});addEventListener('error',e=>h.errors.push(e.message));addEventListener('unhandledrejection',e=>h.errors.push(String(e.reason)));window.DT_CONFIG={url:'x',key:'sb_publishable_test'};window.supabase={createClient:()=>h.client.sb}}<\/script><script>${code}<\/script>`;
+    w.document.open(); w.HOOK = { client: c, store, errors };
+    w.document.write(html.replace('<script src="config.js"></' + 'script>', '').replace('<script src="cloud.js"></' + 'script>', () => boot)); w.document.close();
+    const q = s => w.document.querySelector(s), qa = s => [...w.document.querySelectorAll(s)];
+    const u = { c, w, q, qa, f, errors, store,
+      click: async s => { const b = await until(() => { const x = typeof s === 'string' ? q(s) : s(); return x && !x.disabled && x; }); if (!b) throw new Error('No button ' + s); b.click(); await wait(30); },
+      fill: (s, v) => { const x = q(s); if (!x) throw new Error('No field ' + s); x.value = v; },
+      submit: async s => { q(s).requestSubmit(); await wait(30); },
+      text: () => q('main').innerText, dlg: () => q('#dlg').open ? q('#dlg').innerText : '', go: async h => { w.location.hash = h; await wait(80); },
+      btn: t => qa('#dlg button').find(b => b.textContent.trim() === t), card: t => qa('.card,.note').find(x => x.innerText.includes(t)),
+      saved: () => until(() => q('#sync').textContent === 'Saved') };
+    return u;
+  }
+  const signUp = async (u, name) => { await u.click('#acct'); await u.click(() => u.btn('Create an account')); u.fill('#a-name', name); u.fill('#a-email', name.toLowerCase() + '@example.com'); u.fill('#a-pw', 'test-only-pass'); await u.submit('#signup'); await until(() => u.q('#tcreate')); };
+  const A = await launch(), B = await launch();
+  window.A = A; window.B = B;
+
+  await check('Without signing in, the sample still opens', () => A.text().includes('Easier jar opening') && A.q('#acct').textContent === 'Sign in');
+  await A.click('#acct'); A.fill('#a-email', 'no@example.com'); A.fill('#a-pw', 'wrong'); await A.submit('#signin');
+  await check('A wrong password gives a clear message', () => A.dlg().includes('don’t match')); await A.click(() => A.btn('Cancel'));
+  await signUp(A, 'Ann'); await signUp(B, 'Ben');
+  await check('After sign-up the project menu opens', () => A.dlg().includes('Create a team') && A.q('#acct').textContent === 'Ann', () => A.dlg());
+  A.fill('#a-tname', 'Alpha'); await A.submit('#tcreate');
+  const code10 = await check('Ann creates a team and sees a join code', () => /[0-9A-F]{5}-[0-9A-F]{5}/.exec(A.dlg())?.[0]);
+  B.fill('#a-code', '12345-12345'); await B.submit('#tjoin'); await check('A wrong join code is explained', () => B.dlg().includes('No team has that code'), () => B.dlg());
+  B.fill('#a-code', code10); await B.submit('#tjoin'); await check('Ben joins with the code', () => B.dlg().includes('Alpha') && B.dlg().includes('Ann'));
+
+  // Copy the sample project into the team
+  await A.click(() => A.btn('Back to projects')); await A.click('[data-act=copyto]'); await A.click('[data-act=copygo]');
+  await check('Ann copies the sample to the team', () => !A.q('#dlg').open && A.text().includes('Shared with Alpha'), () => A.dlg());
+  const n = (await base.pg.query('select count(*)::int c from entries')).rows[0].c; log('Every card arrived', n === 59, n + ' rows');
+  await B.click(() => B.btn('Close')); await B.click('#projects');
+  await until(() => B.q('[data-act=topen]'));
+  if (!B.q('[data-act=topen]')) { log('Ben’s project menu shows the new project without a reload', false, B.dlg()); } else log('Ben’s project menu shows the new project without a reload', true);
+  if (B.q('[data-act=topen]')) await B.click('[data-act=topen]');
+  await check('Ben opens it', () => B.text().includes('Shared with Alpha'));
+
+  // Live updates both ways
+  await A.go('ideate'); await B.go('ideate');
+  await A.click('#add-ideas'); A.fill('#f-text', 'Magnet <b>lid</b>'); await A.submit('#form');
+  await check('Ben sees Ann’s new idea', () => B.card('Magnet <b>lid</b>')?.innerText.includes('Ann')); log('Markup is shown as text', !B.q('.note p b'));
+  const vb = u => u.card('Magnet').querySelector('[data-act=vote]');
+  await A.click(() => vb(A)); await B.click(() => vb(B));
+  await check('Two votes at the same moment both count', () => vb(A).textContent === '2 votes' && vb(B).textContent === '2 votes', () => vb(A).textContent + ' / ' + vb(B).textContent);
+  await B.click(() => vb(B)); await check('Taking a vote back reaches Ann', () => vb(A).textContent === '1 vote');
+
+  // Undo only touches your own change
+  await A.click('#add-ideas'); A.fill('#f-text', 'Ann temporary'); await A.submit('#form'); await check('Second idea arrives', () => B.card('Ann temporary'));
+  await B.click('#add-ideas'); B.fill('#f-text', 'Ben idea'); await B.submit('#form'); await check('Ben’s idea arrives', () => A.card('Ben idea'));
+  await A.click('#undo'); await check('Ann’s undo removes her idea and keeps Ben’s', () => !B.card('Ann temporary') && B.card('Ben idea') && A.card('Ben idea') && !A.card('Ann temporary'));
+
+  // Same card, form already open
+  const ed = (u, t) => u.click(() => u.card(t).querySelector('[data-act=edit]'));
+  await ed(A, 'Ben idea'); await ed(B, 'Ben idea'); B.fill('#f-text', 'Ben idea, v2'); await B.submit('#form'); await check('Ann’s screen updates behind her open form', () => A.card('Ben idea, v2'));
+  A.fill('#f-text', 'Ann version'); await A.submit('#form'); await check('Ann is warned before replacing Ben’s edit', () => A.dlg().includes('A teammate changed this card'));
+  await A.submit('#form'); await check('Saving again replaces it', () => B.card('Ann version'));
+
+  // Same card, truly simultaneous: Ann's link is slow and she gets no live updates
+  A.c.deaf = true; A.c.delay = 250;
+  await B.saved(); await ed(A, 'Ann version'); await ed(B, 'Ann version');
+  A.fill('#f-text', 'Race Ann'); B.fill('#f-text', 'Race Ben'); await B.submit('#form'); await A.submit('#form'); A.c.delay = 0;
+  await check('In a race, the slower edit is not lost: Ann gets her text back to decide', () => A.dlg().includes('Ben changed this card just before you did') && A.q('#f-text').value === 'Race Ann', () => A.dlg() + A.q('#sync').textContent);
+  await A.click(() => A.btn('Cancel')); await check('Cancel keeps Ben’s version for both', () => A.card('Race Ben') && B.card('Race Ben'));
+
+  // Typing is not interrupted
+  A.c.deaf = false; await A.click('#tab-pugh'); await A.saved(); const why = A.q('#why'); why.focus(); why.value = 'Half a sentence';
+  // Ben's change is sent without touching his screen: both copies share one tab here, and focusing one would blur the other.
+  const shared = (await base.pg.query('select id from projects')).rows[0].id;
+  await B.c.sb.from('entries').insert({ project_id: shared, kind: 'ideas', id: 'typing', data: { text: 'While Ann types', stage: 'Idea', need: '' } }); await check('Ben’s change arrives while Ann types', () => B.card('While Ann types')); await wait(100);
+  log('A teammate’s change does not wipe what Ann is typing', A.q('#why') === why && why.value === 'Half a sentence');
+  why.dispatchEvent(new A.w.Event('change', { bubbles: true })); why.blur(); await B.click('#tab-pugh');
+  await check('Her text then reaches Ben', () => B.q('#why').value === 'Half a sentence');
+  const cell = A.q('[data-cell="r2|c1"]'); cell.value = '1'; cell.dispatchEvent(new A.w.Event('change', { bubbles: true })); await check('Matrix scores sync', () => B.q('[data-cell="r2|c1"]').value === '1');
+
+  // Losing the connection
+  await A.click('#tab-ideas'); A.c.down = true; await A.click('#add-ideas'); A.fill('#f-text', 'Offline idea'); await A.submit('#form');
+  await check('Offline, the app says the change is not saved yet', () => A.q('#sync').textContent.includes('Not saved yet') && A.card('Offline idea'));
+  await A.click('#acct'); await A.click('#so'); await check('It will not sign out with unsaved work', () => A.dlg().includes('still being saved')); await A.click(() => A.btn('Close'));
+  A.c.down = false; await B.click('#tab-ideas'); await until(() => B.card('Offline idea'), 8000); log('Back online, it saves by itself', !!B.card('Offline idea') && A.q('#sync').textContent === 'Saved', A.q('#sync').textContent);
+
+  // Reload
+  const A2 = await (async () => { const u = await launch(A.store); return u; })();
+  A2.c.uid = A.c.uid; A2.c.listeners.forEach(f => f('SIGNED_IN', { user: { id: A.c.uid, email: 'ann@example.com' } }));
+  await check('After a reload the same team project opens', () => A2.text().includes('Shared with Alpha'));
+  await A2.go('trace'); log('Trace works on a team project', A2.text().includes('From quote to result') && A2.text().includes('17 N peak'));
+  await A2.go('report'); log('Report works on a team project', A2.text().includes('Team: Ann, Ben') && A2.text().includes('Entries by team member')); A2.f.remove(); A2.c.channels = [];
+
+  // Leaving and access
+  await A.click('#projects'); await A.click('[data-act=tset]'); const kick = () => A.qa('[data-act=tkick]').find(b => /Remove/.test(b.textContent)); await A.click(kick); log('Removing someone asks first', !!kick() && A.dlg().includes('Remove them?')); await A.click(kick);
+  await check('Ben is removed', () => !A.dlg().includes('Ben'));
+  await B.click('#add-ideas'); B.fill('#f-text', 'Too late'); await B.submit('#form');
+  await check('Ben is put back on his own work and told why', () => !B.text().includes('Too late') && B.q('#mel').hidden === false && B.q('#toast').textContent.length > 5, () => B.q('#toast').textContent);
+  log('Nothing Ben did after removal was stored', (await base.pg.query(`select count(*)::int c from entries where data->>'text' = 'Too late'`)).rows[0].c === 0);
+  await A.click(() => A.btn('Back to projects')); await A.click('[data-act=tdel]'); await A.click('[data-act=tdel]'); await check('Ann deletes the project', () => A.dlg().includes('No projects yet') && !A.text().includes('Shared with'));
+  await A.click('[data-act=tset]'); await A.click('[data-act=trest]'); await check('And can restore it', () => !A.dlg().includes('Deleted projects'));
+  await A.click(() => A.btn('Close')); await A.click('#acct'); await A.click('#so'); await check('Signing out returns to this device’s projects', () => A.q('#acct').textContent === 'Sign in' && !A.text().includes('Shared with'));
+  log('No team content is left in the browser after signing out', !JSON.stringify(A.store).includes('Magnet'));
+  log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length, [...A.errors, ...B.errors, ...A2.errors].join(' | '));
+} catch (e) { log('Test run crashed', false, e.stack); }
+const bad = res.filter(r => !r.ok);
+document.getElementById('sum').textContent = `Finished: ${res.length - bad.length} of ${res.length} passed`;
+</script></body></html>
