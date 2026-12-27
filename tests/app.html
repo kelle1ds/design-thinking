@@ -29,7 +29,7 @@ try {
       saved: () => until(() => q('#sync').textContent === 'Saved') };
     return u;
   }
-  const signUp = async (u, name) => { await u.click('#acct'); await u.click(() => u.btn('Create an account')); u.fill('#a-name', name); u.fill('#a-email', name.toLowerCase() + '@example.com'); u.fill('#a-pw', 'test-only-pass'); await u.submit('#signup'); await until(() => u.q('#tcreate')); };
+  const signUp = async (u, name) => { await until(() => !u.q('#acct').hidden); await u.click('#acct'); await u.click(() => u.btn('Create an account')); u.fill('#a-name', name); u.fill('#a-email', name.toLowerCase() + '@example.com'); u.fill('#a-pw', 'test-only-pass'); await u.submit('#signup'); await until(() => u.q('#tcreate')); };
   const A = await launch(), B = await launch();
   window.A = A; window.B = B;
 
@@ -61,6 +61,11 @@ try {
   await A.click(() => vb(A)); await B.click(() => vb(B));
   await check('Two votes at the same moment both count', () => vb(A).textContent === '2 votes' && vb(B).textContent === '2 votes', () => vb(A).textContent + ' / ' + vb(B).textContent);
   await B.click(() => vb(B)); await check('Taking a vote back reaches Ann', () => vb(A).textContent === '1 vote');
+
+  // Opening a form straight after closing one must not disable its Save button
+  A.q('#add-ideas').click(); A.btn('Cancel').click(); A.q('#add-ideas').click(); await wait(150);
+  A.fill('#f-text', 'Quick reopen'); await A.submit('#form'); await check('A form opened right after another one closes still saves', () => B.card('Quick reopen'), () => A.dlg());
+  await A.click('#undo'); await check('And is undone', () => !B.card('Quick reopen'));
 
   // Undo only touches your own change
   await A.click('#add-ideas'); A.fill('#f-text', 'Ann temporary'); await A.submit('#form'); await check('Second idea arrives', () => B.card('Ann temporary'));
@@ -103,6 +108,41 @@ try {
   await A2.go('trace'); log('Trace works on a team project', A2.text().includes('From quote to result') && A2.text().includes('17 N peak'));
   await A2.go('report'); log('Report works on a team project', A2.text().includes('Team: Ann, Ben') && A2.text().includes('Entries by team member')); A2.f.remove(); A2.c.channels = [];
 
+  // Instructor: class, read-only view, comments
+  const T = window.T = await launch(); await signUp(T, 'Tess');
+  T.fill('#a-kname', 'ENGR 450'); await T.submit('#kcreate');
+  const kcode = await check('Tess creates a class and sees its code', () => T.text().includes('No teams yet') && /[0-9A-F]{5}-[0-9A-F]{5}/.exec(T.text())?.[0], () => T.text());
+  log('No comment buttons before the team joins a class', !A.q('[data-act=talk]') && !A.q('#nav-comments'));
+  await B.click('#projects'); await B.click('[data-act=tset]'); log('A member who is not the owner is not offered the class form', !B.q('#kjoin') && B.dlg().includes('Not in a class')); await B.click(() => B.btn('Close'));
+  await A.click('#projects'); await A.click('[data-act=tset]');
+  A.fill('#a-kcode', code10); await A.submit('#kjoin'); await check('Entering a team code by mistake is explained', () => A.dlg().includes('No class has that code'), () => A.dlg());
+  A.fill('#a-kcode', kcode); await A.submit('#kjoin'); await check('Ann joins the class and sees who can read the work', () => A.dlg().includes('ENGR 450') && A.dlg().includes('Tess can read everything'), () => A.dlg());
+  await A.click(() => A.btn('Close')); await T.click('#kload');
+  await check('The class page shows the team, its progress and who added cards', () => T.text().includes('Alpha') && T.text().includes('3 of 3') && /Ann \d+, Ben \d+/.test(T.text()), () => T.text());
+  await T.click('main [data-act=topen]'); await check('Tess opens the project and is told it is read only', () => T.text().includes('but not change it'), () => T.text());
+  let leaks = []; for (const h of ['empathize', 'define', 'ideate', 'prototype', 'test', 'implement']) { await T.go(h); for (const s of T.qa('.tabs [data-act=tool]').map(b => b.id)) { await T.click('#' + s); if (T.q('main [data-act=add],main [data-act=edit]') || T.qa('main [data-act=vote],main [data-act=choose],main [data-set],main [data-cell]').some(x => !x.disabled)) leaks.push(s); } }
+  log('No screen offers the instructor a way to edit', !leaks.length, leaks.join());
+  await T.go('trace'); await T.go('report'); log('Tess can read the report', T.text().includes('Entries by team member'));
+  await T.go('ideate'); await T.click('#tab-ideas'); await A.click('#tab-ideas');
+  await T.click(() => T.card('Magnet').querySelector('[data-act=talk]')); T.fill('#a-body', 'What if the lid is <i>plastic</i>?'); await T.submit('#say');
+  await check('Her comment appears in the thread', () => T.dlg().includes('What if the lid is <i>plastic</i>?') && T.q('#a-body').value === '', () => T.dlg());
+  await check('Ann sees it arrive on the card and in the menu', () => A.card('Magnet').innerText.includes('1 comment') && A.q('#nav-comments').textContent === 'Comments (1)', () => A.q('#nav').innerText);
+  await A.go('comments'); await check('The Comments page shows what it is about and marks the instructor', () => A.text().includes('Magnet <b>lid</b>') && A.text().includes('Tess (instructor)'), () => A.text());
+  T.fill('#a-body', 'Half typed'); await A.click('main .list [data-act=talk]'); A.fill('#a-body', 'Good point, we will use a steel ring.'); await A.submit('#say');
+  await check('Ann’s reply reaches Tess without wiping what she is typing', () => T.dlg().includes('steel ring') && T.q('#a-body').value === 'Half typed', () => T.dlg());
+  await A.click('#dlg [data-act=cdone]'); await check('Marking it done clears the count for both', () => A.q('#nav-comments').textContent === 'Comments' && T.q('#nav-comments').textContent === 'Comments');
+  const bye = () => T.q('#dlg [data-act=cdrop]'); await T.click(bye); await T.click(bye); await check('Tess can delete her own comment', () => !A.dlg().includes('plastic') && !T.dlg().includes('plastic'));
+  await A.click(() => A.btn('Close')); await T.click(() => T.btn('Close'));
+  await T.go('define'); await T.click('main .tabs [data-act=talk]'); T.fill('#a-body', 'Phase note'); await T.submit('#say'); await T.click(() => T.btn('Close'));
+  await T.go('overview'); await T.click('main [data-act=talk]'); T.fill('#a-body', 'Project note'); await T.submit('#say'); await T.click(() => T.btn('Close'));
+  await check('Phase and project comments arrive', () => A.text().includes('Define phase') && A.text().includes('The whole project'), () => A.text());
+  await T.click('main a.next'); await check('Back on the class page, open comments are counted', () => T.qa('.class tbody td').some(d => d.textContent === '2'), () => T.text());
+  await A.click('#projects'); await A.click('[data-act=tset]'); const lv = () => A.q('[data-act=kleave]'); await A.click(lv); await A.click(lv); await check('Ann takes the team out of the class', () => A.q('#kjoin'));
+  await A.click(() => A.btn('Close')); await T.click('#kload'); await check('Tess no longer sees the team', () => T.text().includes('No teams yet'));
+  log('The comments stay with the team', A.text().includes('Phase note'));
+  const kd = () => T.q('[data-act=kdel]'); await T.click(kd); await T.click(kd); await check('Tess deletes the class', () => T.text().includes('Easier jar opening') && !T.w.location.hash.includes('class'));
+  T.f.remove(); T.c.channels = []; await A.go('ideate');
+
   // Leaving and access
   await A.click('#projects'); await A.click('[data-act=tset]'); const kick = () => A.qa('[data-act=tkick]').find(b => /Remove/.test(b.textContent)); await A.click(kick); log('Removing someone asks first', !!kick() && A.dlg().includes('Remove them?')); await A.click(kick);
   await check('Ben is removed', () => !A.dlg().includes('Ben'));
@@ -113,7 +153,7 @@ try {
   await A.click('[data-act=tset]'); await A.click('[data-act=trest]'); await check('And can restore it', () => !A.dlg().includes('Deleted projects'));
   await A.click(() => A.btn('Close')); await A.click('#acct'); await A.click('#so'); await check('Signing out returns to this device’s projects', () => A.q('#acct').textContent === 'Sign in' && !A.text().includes('Shared with'));
   log('No team content is left in the browser after signing out', !JSON.stringify(A.store).includes('Magnet'));
-  log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length, [...A.errors, ...B.errors, ...A2.errors].join(' | '));
+  log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length && !T.errors.length, [...A.errors, ...B.errors, ...A2.errors, ...T.errors].join(' | '));
 } catch (e) { log('Test run crashed', false, e.stack); }
 const bad = res.filter(r => !r.ok);
 document.getElementById('sum').textContent = `Finished: ${res.length - bad.length} of ${res.length} passed`;

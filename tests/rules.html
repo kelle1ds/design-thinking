@@ -7,9 +7,10 @@ import { makeDb } from './pg.js';
 const res = [];
 const log = (name, ok, extra = '') => { res.push({ name, ok, extra }); const li = document.createElement('li'); li.textContent = (ok ? 'Pass: ' : 'FAIL: ') + name + (extra ? ' (' + extra + ')' : ''); if (!ok) li.className = 'f'; document.getElementById('out').append(li); };
 try {
-  const { pg, as, user } = await makeDb();
+  const { pg, as, user, upgradeOk } = await makeDb();
+  log('Upgrading keeps existing cards unchanged', upgradeOk);
   const q = async (...a) => (await as(...a)).rows;
-  const denied = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n === 0, n ? 'got ' + n + ' rows' : 'no rows'); } catch (e) { log(name, /permission denied|row-level security|Only a team owner|Sign in first|No team|cannot be moved|violates/.test(e.message), e.message); } };
+  const denied = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n === 0, n ? 'got ' + n + ' rows' : 'no rows'); } catch (e) { log(name, /permission denied|row-level security|Only a team owner|Sign in first|No team|cannot be moved|violates|No class|Only the instructor|Only the author/.test(e.message), e.message); } };
   const works = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n > 0, n + ' rows'); return r.rows; } catch (e) { log(name, false, e.message); return []; } };
 
   const ann = await user('ann@example.com', 'Ann'), ben = await user('ben@example.com', 'Ben'), eve = await user('eve@example.com', 'Eve');
@@ -67,6 +68,59 @@ try {
   const evilP = (await q(eve, `insert into projects (team_id, name) values ($1, 'E') returning id`, [evil]))[0].id;
   await denied('A project cannot be moved between teams', eve, `update projects set team_id = $1 where id = $2`, [team, evilP]);
 
+  // Classes and comments. Tess teaches; Eve teaches a different class.
+  const tess = await user('tess@example.com', 'Tess');
+  const klass = (await works('Tess creates a class', tess, `select create_class('ENGR 450') id`))[0].id;
+  const kcode = (await q(tess, `select join_code from classes`))[0].join_code;
+  await q(eve, `select create_class('Other')`);
+  await denied('Before the team joins, the instructor sees none of its cards', tess, `select * from entries`);
+  await denied('A member who is not the owner cannot join a class', ben, `select join_class($1, $2)`, [team, kcode]);
+  await denied('An instructor cannot pull a team in', tess, `select join_class($1, $2)`, [team, kcode]);
+  await denied('A wrong class code is refused', ann, `select join_class($1, 'AAAAA-AAAAA')`, [team]);
+  await denied('Nobody can set the class directly', ann, `update teams set class_id = $1 where id = $2`, [klass, team]);
+  await works('The owner joins the class', ann, `select join_class($1, $2)`, [team, kcode.toLowerCase()]);
+  for (const t of ['teams', 'team_members', 'projects', 'entries', 'votes']) await works(`The instructor can read ${t}`, tess, `select * from ${t}`);
+  log('The instructor sees student names', (await q(tess, `select name from profiles order by 1`)).map(r => r.name).join() === 'Ann,Ben,Tess');
+  log('Students see the instructor’s name', (await q(ben, `select name from profiles order by 1`)).map(r => r.name).join() === 'Ann,Ben,Tess');
+  log('Students see their class and no other', (await q(ben, `select name from classes`)).map(r => r.name).join() === 'ENGR 450');
+  await denied('The instructor cannot add a card', tess, add, [pid, 't', { text: 'x' }]);
+  await denied('The instructor cannot edit a card', tess, `update entries set data = '{"text":"x"}' where project_id = $1`, [pid]);
+  await denied('The instructor cannot delete a card', tess, `update entries set deleted = true where project_id = $1`, [pid]);
+  await denied('The instructor cannot vote', tess, `insert into votes (project_id, entry_id) values ($1, 'c1') returning entry_id`, [pid]);
+  await denied('The instructor cannot rename the project', tess, `update projects set name = 'x' where id = $1`, [pid]);
+  await denied('The instructor cannot add a project', tess, `insert into projects (team_id, name) values ($1, 'x') returning id`, [team]);
+  await denied('The instructor cannot remove a member', tess, `select remove_member($1, $2)`, [team, ben]);
+  const say = `insert into comments (project_id, kind, target, body) values ($1, 'ideas', 'c1', $2) returning *`;
+  const c1 = (await works('The instructor comments', tess, say, [pid, 'Why this one?']))[0];
+  log('It is marked as from the instructor', c1.from_instructor === true && c1.author_id === tess);
+  const c2 = (await works('A student replies', ben, say, [pid, 'It needs least grip.']))[0];
+  log('A student’s reply is not marked as from the instructor', c2.from_instructor === false);
+  await denied('A student cannot pose as the instructor', ben, `insert into comments (project_id, kind, body, from_instructor) values ($1, 'project', 'A+', true) returning id`, [pid]);
+  await denied('A student cannot post as someone else', ben, `insert into comments (project_id, kind, body, author_id) values ($1, 'project', 'A+', $2) returning id`, [pid, tess]);
+  await denied('Nobody can reword a comment', ben, `update comments set body = 'x' where id = $1`, [c1.id]);
+  await denied('A student cannot delete the instructor’s comment', ben, `update comments set deleted = true where id = $1`, [c1.id]);
+  await denied('The instructor cannot delete a student’s comment', tess, `update comments set deleted = true where id = $1`, [c2.id]);
+  await works('A student can mark it as done', ben, `update comments set done = true where id = $1 returning id`, [c1.id]);
+  await works('An author can delete their own', ben, `update comments set deleted = true where id = $1 returning id`, [c2.id]);
+  await denied('Blank comments are refused', ben, say, [pid, '   ']);
+  await denied('Another instructor cannot read the comments', eve, `select * from comments`);
+  await denied('Another instructor cannot comment', eve, say, [pid, 'x']);
+  await denied('Another instructor cannot read the cards', eve, `select * from entries`);
+  await denied('Another instructor cannot reset the class code', eve, `select reset_class_code($1)`, [klass]);
+  await denied('Another instructor cannot delete the class', eve, `select delete_class($1)`, [klass]);
+  await denied('Another instructor cannot remove the team from the class', eve, `select leave_class($1)`, [team]);
+  for (const t of ['classes', 'comments']) await denied(`Signed-out visitor cannot read ${t}`, null, `select * from ${t}`);
+  await denied('Signed-out visitor cannot create a class', null, `select create_class('x')`);
+  await denied('A member who is not the owner cannot leave the class', ben, `select leave_class($1)`, [team]);
+  await works('The owner leaves the class', ann, `select leave_class($1)`, [team]);
+  await denied('The instructor can no longer read the cards', tess, `select * from entries`);
+  await denied('The instructor can no longer read the comments', tess, `select * from comments`);
+  await denied('The instructor can no longer comment', tess, say, [pid, 'x']);
+  log('The team keeps the instructor’s comments', (await q(ben, `select * from comments where from_instructor`)).length === 1);
+  await q(ann, `select join_class($1, $2)`, [team, kcode]);
+  await works('The instructor deletes the class', tess, `select delete_class($1)`, [klass]);
+  log('The team and its work remain', (await q(ann, `select * from entries where project_id = $1`, [pid])).length === 1 && (await q(ann, `select class_id from teams`))[0].class_id === null);
+
   // Leaving
   await works('The owner resets the code', ann, `select reset_join_code($1)`, [team]);
   await denied('The old code stops working', eve, `select join_team($1)`, [code]);
@@ -77,7 +131,7 @@ try {
   await pg.query(`delete from auth.users where id = $1`, [ann]);
   const left = (await q(ben, `select * from entries where id = 'c1'`))[0];
   log('Deleting an account keeps the team’s cards and drops the name', left && left.created_by === null && left.data.text === 'Wedge 2');
-  log('Realtime tables are published', (await pg.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows.map(r => r.tablename).join() === 'entries,projects,votes');
+  log('Realtime tables are published', (await pg.query(`select tablename from pg_publication_tables where pubname = 'supabase_realtime' order by 1`)).rows.map(r => r.tablename).join() === 'comments,entries,projects,votes');
 } catch (e) { log('Test run crashed', false, e.message); }
 const bad = res.filter(r => !r.ok);
 document.getElementById('sum').textContent = `Finished: ${res.length - bad.length} of ${res.length} passed`;

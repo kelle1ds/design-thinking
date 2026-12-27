@@ -8,6 +8,7 @@ export async function makeServer({ pg, as, user }) {
       $$ begin insert into public.test_log (tbl, r) values (tg_table_name, to_jsonb(new)); return null; end $$;
     create trigger z after insert or update on public.entries for each row execute function public.test_note();
     create trigger z after insert or update on public.votes for each row execute function public.test_note();
+    create trigger z after insert or update on public.comments for each row execute function public.test_note();
     create trigger z after insert or update on public.projects for each row execute function public.test_note();`);
   const accounts = new Map(), clients = [];
   let sent = 0;
@@ -44,6 +45,7 @@ export async function makeServer({ pg, as, user }) {
         upsert(v, o) { q.op = 'insert'; q.rows = [].concat(v); q.conflict = o.onConflict; return b; },
         update(v) { q.op = 'update'; q.set = v; return b; },
         eq(k, v) { q.where.push([k, v]); return b; },
+        in(k, v) { q.where.push([k, v, 1]); return b; },
         match(o) { Object.entries(o).forEach(x => q.where.push(x)); return b; },
         order(k) { q.order.push(k); return b; },
         range(a, z) { q.range = [a, z]; return b; },
@@ -56,7 +58,7 @@ export async function makeServer({ pg, as, user }) {
             if (q.conflict) sql += ` on conflict (${q.conflict}) do update set ${ks.map(k => `${k} = excluded.${k}`)}`;
           } else if (q.op === 'update') sql = `update ${table} set ${Object.entries(q.set).map(([k, v]) => `${k} = ${cast(k, v)}`)}`;
           else sql = `select ${q.cols} from ${table}`;
-          if (q.where.length) sql += ' where ' + q.where.map(([k, v]) => `${k} = ${arg(v)}`).join(' and ');
+          if (q.where.length) sql += ' where ' + q.where.map(([k, v, many]) => many ? `${k} in (${v.map(arg)})` : `${k} = ${arg(v)}`).join(' and ');
           if (q.order.length) sql += ' order by ' + q.order;
           if (q.range) sql += ` limit ${q.range[1] - q.range[0] + 1} offset ${q.range[0]}`;
           if (q.op !== 'select' && !q.ret) return run(sql, p, true).then(ok, no);
