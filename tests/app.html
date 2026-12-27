@@ -42,6 +42,10 @@ try {
   await A.go('trace'); log('Its trace links quotes to results too', A.text().includes('sure it was going to fold') && A.text().includes('117 N at the handle') && !A.text().includes('No evidence linked') && !A.text().includes('no need'), A.text().slice(0, 300));
   await A.click('#undo');
   await A.click('#undo'); await A.go('overview'); await check('The jar opener is still there', () => A.text().includes('Easier jar opening'));
+  log('Overview lists all three practice projects', A.qa('#practice .card').length === 3 && !A.q('#pr-jar') && A.q('#pr-lamp').textContent === 'Open', A.q('#practice')?.innerText);
+  await A.click('#pr-jack'); await check('One opens straight from Overview', () => A.text().includes('nervous first-time user can set up') && !A.q('#pr-jack') && A.q('#pr-jar').textContent === 'Continue', () => A.text());
+  await A.click('#pr-jar'); await A.click('#pr-jack'); log('Opening it again continues the same copy', JSON.parse(A.store['design-thinking-studio-v1']).projects.length === 2, A.store['design-thinking-studio-v1'].slice(0, 200));
+  await A.click('#pr-jar');
   await A.click('#acct'); A.fill('#a-email', 'no@example.com'); A.fill('#a-pw', 'wrong'); await A.submit('#signin');
   await check('A wrong password gives a clear message', () => A.dlg().includes('don’t match')); await A.click(() => A.btn('Cancel'));
   await signUp(A, 'Ann'); await signUp(B, 'Ben');
@@ -60,6 +64,8 @@ try {
   if (!B.q('[data-act=topen]')) { log('Ben’s project menu shows the new project without a reload', false, B.dlg()); } else log('Ben’s project menu shows the new project without a reload', true);
   if (B.q('[data-act=topen]')) await B.click('[data-act=topen]');
   await check('Ben opens it', () => B.text().includes('Shared with Alpha'));
+  await B.click('#pr-lamp'); await check('A practice project can be opened from a team project', () => B.text().includes('A desk lamp worth keeping') && !B.text().includes('Shared with Alpha'), () => B.text().slice(0, 300));
+  await B.click('#projects'); await B.click('[data-act=topen]'); await check('Ben returns to the team project', () => B.text().includes('Shared with Alpha'));
 
   // Live updates both ways
   await A.go('ideate'); await B.go('ideate');
@@ -141,7 +147,7 @@ try {
   A.fill('#a-kcode', kcode); await A.submit('#kjoin'); await check('Ann joins the class and sees who can read the work', () => A.dlg().includes('ENGR 450') && A.dlg().includes('Tess can read everything'), () => A.dlg());
   await A.click(() => A.btn('Close')); await T.click('#kload');
   await check('The class page shows the team, its progress and who added cards', () => T.text().includes('Alpha') && T.text().includes('3 of 3') && /Ann \d+, Ben \d+/.test(T.text()), () => T.text());
-  await T.click('main [data-act=topen]'); await check('Tess opens the project and is told it is read only', () => T.text().includes('but not change it'), () => T.text());
+  await T.click('main [data-act=topen]'); await check('Tess opens the project and is told it is read only', () => T.text().includes('but not change it'), () => T.text()); log('Practice projects stay out of an instructor’s reading view', !T.q('#practice'));
   let leaks = []; for (const h of ['empathize', 'define', 'ideate', 'prototype', 'test', 'implement']) { await T.go(h); for (const s of T.qa('.tabs [data-act=tool]').map(b => b.id)) { await T.click('#' + s); if (T.q('main [data-act=add],main [data-act=edit]') || T.qa('main [data-act=vote],main [data-act=choose],main [data-set],main [data-cell]').some(x => !x.disabled)) leaks.push(s); } }
   log('No screen offers the instructor a way to edit', !leaks.length, leaks.join());
   await T.go('trace'); await T.go('report'); log('Tess can read the report', T.text().includes('Entries by team member'));
