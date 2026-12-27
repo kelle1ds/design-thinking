@@ -34,6 +34,14 @@ try {
   window.A = A; window.B = B;
 
   await check('Without signing in, the sample still opens', () => A.text().includes('Easier jar opening') && A.q('#acct').textContent === 'Sign in');
+  await A.click('#projects'); await A.click('#ps-lamp'); await check('The desk lamp practice project opens', () => A.text().includes('A desk lamp worth keeping') && A.q('#me').value === 'Noor', () => A.text());
+  await A.go('ideate'); await A.click('#tab-pugh'); log('Its concept comparison adds up', [...A.qa('.pugh tfoot tr:first-child td')].map(x => x.textContent).join() === '0,−1,+9,+5' && A.q('.pugh tfoot .go')?.dataset.id === 'c2', A.qa('.pugh tfoot tr:first-child td').map(x => x.textContent).join());
+  await A.go('trace'); log('Its trace links quotes to results', A.text().includes('It works fine') && A.text().includes('4 N, smooth') && !A.text().includes('No evidence linked') && !A.text().includes('no need'), A.text().slice(0, 300));
+  await A.click('#projects'); await A.click('#ps-jack'); await check('The scissor jack practice project opens', () => A.text().includes('A safer scissor jack') && A.q('#me').value === 'Ana', () => A.text());
+  await A.go('ideate'); await A.click('#tab-pugh'); log('Its comparison adds up too', [...A.qa('.pugh tfoot tr:first-child td')].map(x => x.textContent).join() === '0,+5,−1,−7' && A.q('.pugh tfoot .go')?.dataset.id === 'c1', A.qa('.pugh tfoot tr:first-child td').map(x => x.textContent).join());
+  await A.go('trace'); log('Its trace links quotes to results too', A.text().includes('sure it was going to fold') && A.text().includes('117 N at the handle') && !A.text().includes('No evidence linked') && !A.text().includes('no need'), A.text().slice(0, 300));
+  await A.click('#undo');
+  await A.click('#undo'); await A.go('overview'); await check('The jar opener is still there', () => A.text().includes('Easier jar opening'));
   await A.click('#acct'); A.fill('#a-email', 'no@example.com'); A.fill('#a-pw', 'wrong'); await A.submit('#signin');
   await check('A wrong password gives a clear message', () => A.dlg().includes('don’t match')); await A.click(() => A.btn('Cancel'));
   await signUp(A, 'Ann'); await signUp(B, 'Ben');
