@@ -27,6 +27,8 @@ By default, work is saved only in the browser it was entered in. Use the project
 
 With accounts turned on, people sign in, join a team with a code, and edit shared projects together. Changes appear on teammates' screens as they are made, and if two people change the same card, the app asks which version to keep. This needs a free or paid [Supabase](https://supabase.com) project. See [SETUP.md](SETUP.md).
 
+An instructor can create a class. Teams that enter its code let the instructor read their work, follow their progress on one page and comment on any card, phase or project. Instructors cannot change a team's work, and a team can leave the class at any time.
+
 The sample project, including its people, quotes and measurements, is made up.
 
 ## Files
@@ -35,10 +37,10 @@ The sample project, including its people, quotes and measurements, is made up.
 - `config.js`: the address of the database, empty by default
 - `cloud.js`: accounts, teams and syncing
 - `supabase/schema.sql`: database tables and access rules
+- `supabase/002_instructor.sql`: adds classes, the instructor view and comments
 - `tests/`: browser tests
 
 ## Planned next
 
 - Photos in the build log
-- Instructor view with comments
 - Custom templates for other courses and industry

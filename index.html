@@ -89,7 +89,7 @@ details ol,details ul{padding:0 0 14px 20px;max-width:72ch}
 .card dl{display:grid;gap:7px}
 .card dt{font-size:14px;color:var(--soft)}
 .card dd,.foot{overflow-wrap:anywhere}
-.foot{display:flex;align-items:center;gap:6px;margin-top:auto;font-size:14px;color:var(--soft)}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:auto;font-size:14px;color:var(--soft)}
 .board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 .board>div{background:var(--panel);border-radius:8px;padding:14px}
 .board>div>button{width:100%;margin-top:12px}
@@ -142,6 +142,12 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 .team{background:var(--panel);border-radius:8px;padding:14px 16px;display:grid;gap:10px}
 .team .proj:last-of-type{border-bottom:0}
 .inline{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.inline label{flex:1 1 200px}
+.said{border-left:4px solid var(--line);padding:2px 0 2px 12px;display:grid;gap:2px}
+.said.teacher{border-color:var(--pink)}
+.said p{white-space:pre-wrap}
+.thread{display:grid;gap:12px}
+.talk.open{border-color:currentColor}
+.class{min-width:980px}.class th:first-child{min-width:170px}.class .dots{min-width:52px;margin:6px 0 2px}.class .dots u{border-color:var(--ink)}.class .dots u.on{background:var(--ink)}
 #toast button{background:none;border-color:var(--bg);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{header,nav,.noprint{display:none!important}}
@@ -290,7 +296,7 @@ let C=null,TP=null,tundo=[],later=false;   // C: accounts and syncing. TP: the o
 const local=()=>find(db.projects,db.cur)||db.projects[0];
 const cur=()=>TP||local();
 const dataOf=(k,x)=>Object.fromEntries(T[k].f.map(f=>[f[0],x[f[0]]]));
-function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname}):null}
+function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname,ro:r.ro,className:r.className,instructor:r.instructor,comments:r.comments}):null}
 // A flat picture of a project, one line per card, so we can see exactly what an action changed.
 function snap(p){const m=new Map(),u=C?.S.user?.id;
   for(const k of LISTS)for(const x of p[k])m.set('entry\n'+k+'\n'+x.id,JSON.stringify(dataOf(k,x)));
@@ -305,6 +311,7 @@ function adopt(o){
   db={cur:String(o.cur||''),me:String(o.me||''),projects:o.projects.map(clean)};return true}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));stored=true}catch{stored=false}$('warn').hidden=stored}
 function change(fn){
+  if(TP?.ro)return;
   if(TP){const a=snap(TP);fn();const d=diff(a,snap(TP));if(d.length){tundo.push(d);if(tundo.length>40)tundo.shift();send(d)}else draw();return}
   undo.push(JSON.stringify(db));if(undo.length>40)undo.shift();fn();save();draw()}
 const myKey=()=>TP?C.S.user.id:me();
@@ -313,7 +320,7 @@ const me=()=>{const p=cur();if(TP)return C.S.name;return p.team.includes(db.me)?
 /* ---------- Views ---------- */
 const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not done'}"><rect x="1.5" y="1.5" width="17" height="17" fill="${on?'#14151c':'none'}" stroke="#14151c" stroke-width="2"/>${on?'<path d="M5 10.5l3.4 3.4L15 6.5" fill="none" stroke="#fff" stroke-width="2.4"/>':''}</svg>`;
 const goBtn=(k,txt,cls='')=>`<button id="go-${k}-${cls}" class="${cls}" data-act="tool" data-k="${k}">${txt}</button>`;
-const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'?h:'overview'};
+const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':'overview'};
 
 function home(p){
   const nx=PH.flatMap(h=>h.ck.map(c=>[h,c])).find(([,c])=>!c[2](p));
@@ -321,14 +328,53 @@ function home(p){
   const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+.5)*100,b=(PN.indexOf(l.to)+.5)*100,d=44+i%3*12;
     return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/6}%"></em>${i===0?`<span style="left:${(a+b)/12}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
   return `<div class="hero"><div class="wrap"><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
-  <div class="row btnrow">${nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${TP?`<small>Shared with ${e(p.tname)}. Everyone on the team can edit it.</small>`:''}</div>
+  <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
   <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
   ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
   <section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
   ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>`;
 }
 
-function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><button id="ed-${e(x.id)}" class="text push" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></div>`}
+function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><span class="push">${cbtn(k,x.id)}<button id="ed-${e(x.id)}" class="text" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></span></div>`}
+/* Comments: one thread per card, phase or project. A thread is open until someone marks it done. */
+const talks=()=>!!TP&&(!!TP.className||TP.comments.length>0);
+const thread=(k,id)=>TP.comments.filter(c=>c.kind===k&&c.target===id);
+const isOpen=l=>l.some(c=>!c.done);
+function cbtn(k,id,txt='Comment'){
+  if(!talks())return '';const l=thread(k,id),o=isOpen(l);
+  return `<button id="co-${k}-${e(id)}" class="talk ${o?'open':''} ${T[k]?'text':''}" data-act="talk" data-k="${k}" data-id="${e(id)}">${l.length?plural(l.length,'comment')+(o?'':', done'):txt}</button>`}
+function about(k,id){
+  if(k==='project')return 'The whole project';if(k==='phase')return PH.find(h=>h.id===id)?.t+' phase';
+  const x=find(TP[k]||[],id),s=x&&(T[k].h?T[k].h(x,TP):x.text);return T[k].t+': '+(x?s:'a card that was deleted')}
+const said=l=>l.map(c=>`<div class="said ${c.teacher?'teacher':''}"><small><b>${e(c.by)}</b>${c.teacher?' (instructor)':''}, ${new Date(c.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</small><p>${e(c.body)}</p>${c.mine?`<div><button class="text" data-act="cdrop" data-id="${e(c.id)}" aria-label="Delete your comment">Delete</button></div>`:''}</div>`).join('');
+function comments(){
+  const m=new Map();for(const c of TP.comments){const k=c.kind+'\n'+c.target;m.has(k)?m.get(k).push(c):m.set(k,[c])}
+  const l=[...m.values()].sort((a,b)=>isOpen(b)-isOpen(a)||Date.parse(b.at(-1).at)-Date.parse(a.at(-1).at)),n=l.filter(isOpen).length;
+  return `<section><div class="wrap"><div class="tool"><div><h1>Comments</h1><p>${n?plural(n,'open conversation')+'. Mark one as done when you have dealt with it.':'Nothing is waiting for an answer.'}</p></div>${cbtn('project','','Comment on the project')}</div>
+  ${l.length?`<div class="list">${l.map(x=>{const{kind:k,target:id}=x[0];return `<article class="card"><span class="tag ${isOpen(x)?'miss':'met'}">${isOpen(x)?'Open':'Done'}</span><h3>${e(about(k,id))}</h3><div class="thread">${said(x)}</div><div class="row"><button data-act="talk" data-k="${k}" data-id="${e(id)}">Reply</button><button data-act="cdone" data-k="${k}" data-id="${e(id)}" data-v="${isOpen(x)?1:''}">${isOpen(x)?'Mark as done':'Open again'}</button>${k==='phase'?`<a href="#${e(id)}">Go to it</a>`:T[k]?`<button class="text" data-act="tool" data-k="${k}">Go to it</button>`:''}</div></article>`}).join('')}</div>`:'<div class="empty"><h3>No comments yet</h3><p>Use the Comment button on any card, phase or the project itself.</p></div>'}</div></section>`}
+function talkBox(){const{k,id}=talking,l=thread(k,id);return `${said(l)||'<p class="soft">No comments yet.</p>'}${l.length?`<div><button data-act="cdone" data-k="${k}" data-id="${e(id)}" data-v="${isOpen(l)?1:''}">${isOpen(l)?'Mark as done':'Open again'}</button></div>`:''}`}
+let talking=null;
+function talk(k,id){
+  talking={k,id};
+  show(`<div class="stackd"><h2 id="dt">${e(about(k,id))}</h2><div id="thread" class="thread">${talkBox()}</div><form id="say"><label for="a-body">Add a comment<small>The whole team${TP.instructor?' and '+(TP.ro?'you':e(TP.instructor)):''} can see it.</small><textarea id="a-body" name="body" maxlength="4000" required autofocus></textarea></label>${err}<div class="row"><button class="go">Post comment</button><button type="button" class="push" data-act="close">Close</button></div></form></div>`)}
+
+/* ---------- The instructor's class page ---------- */
+let cls=null;
+async function loadClass(id){
+  const mine=cls={id,rows:cls?.id===id?cls.rows:null,err:''};
+  try{await C.loadTeams();const rows=(await C.classData(id)).map(r=>({...r,p:clean(r.raw)}));if(cls===mine)mine.rows=rows}
+  catch(x){mine.err=C.friendly(x)}
+  if(cls===mine&&(route()==='class'))draw()}
+function classView(id){
+  const k=find(C.S.classes,id);if(cls?.id!==id)loadClass(id);
+  const row=(t,r)=>`<tr><th scope="row">${e(t.name)}<br><small>${r?r.counts.map(c=>e(c[0])+' '+c[1]).join(', '):e(t.members.map(m=>m.name).join(', '))}</small></th>
+    ${r?`<td><button data-act="topen" data-id="${e(r.id)}">Open ${e(r.p.name)}</button></td>${PH.map(h=>{const d=h.ck.map(c=>c[2](r.p)),n=d.filter(Boolean).length;return `<td><div class="dots">${d.map((_,i)=>`<u class="${i<n?'on':''}"></u>`).join('')}</div><small>${n} of ${d.length}</small></td>`}).join('')}<td>${r.last?nice(day2(r.last)):'No cards yet'}</td><td>${r.open||'None'}</td>`:`<td colspan="9">${cls.rows?'No project yet':'Loading…'}</td>`}
+    <td><button class="text" data-act="kout" data-id="${e(t.id)}">Remove</button></td></tr>`;
+  return `<section><div class="wrap"><div class="tool"><div><h1>${e(k.name)}</h1><p>${plural(k.teams.length,'team')}. You can read their work and comment on it, but not change it.</p></div><button id="kload" data-act="kload" data-id="${e(id)}">Refresh</button></div>
+  <div class="team"><p>Give teams this class code: <b>${e(k.code)}</b></p><p class="soft">Each team’s owner enters it under Projects, Team settings. Don’t confuse it with a team’s own join code.</p><div class="row"><button data-act="kcopy" data-id="${e(id)}">Copy instructions for teams</button><button data-act="kcode" data-id="${e(id)}">Make a new code</button><button class="text push" data-act="kdel" data-id="${e(id)}">Delete class</button></div></div>
+  ${cls.err?`<p class="gap" role="alert" style="margin-top:18px">${e(cls.err)}</p>`:''}
+  ${k.teams.length?`<div class="scroll" style="margin-top:22px"><table class="class"><thead><tr><th scope="col">Team</th><th scope="col">Project</th>${PH.map(h=>`<th scope="col">${h.t}</th>`).join('')}<th scope="col">Last change</th><th scope="col">Open comments</th><th scope="col"><span class="soft">Class</span></th></tr></thead><tbody>${k.teams.map(t=>{const l=(cls.rows||[]).filter(r=>r.tid===t.id);return l.length?l.map(r=>row(t,r)).join(''):row(t)}).join('')}</tbody></table></div><p class="soft" style="margin-top:14px">Phase columns count finished checklist steps. The number after each name is how many cards that person added. It says nothing about quality, or work done outside the app.</p>`:'<div class="empty" style="margin-top:22px"><h3>No teams yet</h3><p>Teams appear here when their owner enters the class code.</p></div>'}</div></section>`}
+const day2=ms=>{const d=new Date(ms);return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 function note(k,x,c,p){
   const n=k==='ideas'&&find(p.needs,x.need),on=k==='ideas'&&x.votes.includes(myKey());
   return `<div class="note" style="--c:${c}"><p>${e(x.text)}</p>${n?`<small>For: ${e(n.user)}</small>`:''}${k==='ideas'&&x.stage==='Concept'?`<small><b>${p.chosen===x.id?'Chosen concept':'Concept'}</b></small>`:''}${footer(k,x,k==='ideas'?`<button id="vo-${e(x.id)}" data-act="vote" data-id="${e(x.id)}" aria-pressed="${on}" aria-label="Vote, ${plural(x.votes.length,'vote')} so far">${plural(x.votes.length,'vote')}</button>`:'')}</div>`}
@@ -365,7 +411,7 @@ function pugh(p){
 function phase(h,p){
   const k=h.tools.includes(tabs[h.id])?tabs[h.id]:h.tools[0],i=PH.indexOf(h),nx=PH[i+1];
   return `<div class="head" style="--c:${h.c}"><div class="wrap"><div><h1>${h.t}</h1><p>${h.d}</p></div><div><h3 style="margin-bottom:8px">Before you move on</h3><ul class="checks">${h.ck.map(c=>`<li>${tick(c[2](p))}<span>${c[0]}</span></li>`).join('')}</ul></div></div></div>
-  <section><div class="wrap"><div class="tabs">${h.tools.map(t=>`<button id="tab-${t}" data-act="tool" data-k="${t}" aria-pressed="${t===k}">${T[t].t}</button>`).join('')}</div>${toolView(k,p,h)}</div></section>
+  <section><div class="wrap"><div class="tabs">${h.tools.map(t=>`<button id="tab-${t}" data-act="tool" data-k="${t}" aria-pressed="${t===k}">${T[t].t}</button>`).join('')}<span class="push">${cbtn('phase',h.id,'Comment on this phase')}</span></div>${toolView(k,p,h)}</div></section>
   <section class="noprint"><div class="wrap row">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
 }
 function gaps(p){const g=[];
@@ -407,11 +453,12 @@ function reportView(p){
 function draw(){
   const p=cur(),r=route(),f=document.activeElement?.id;if(!TP)db.cur=p.id;later=false;
   $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();
-  $('projects').textContent=p.name;$('projects').setAttribute('aria-label','Projects. Current project: '+p.name);
+  const inClass=r==='class';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
-  $('nav').innerHTML=[['overview','Overview'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report']].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
-  $('main').innerHTML=r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
+  $('nav').innerHTML=[['overview','Overview'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
+  $('main').innerHTML=inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
+  if(p.ro&&!inClass){for(const b of $('main').querySelectorAll('[data-act=add],[data-act=edit]'))b.remove();for(const b of $('main').querySelectorAll('[data-act=vote],[data-act=choose],[data-set],[data-cell]'))b.disabled=true}
   if(f&&!dlg.open)$(f)?.focus({preventScroll:true});
 }
 function open(k){const h=PH.find(x=>x.tools.includes(k));tabs[h.id]=k;if(route()===h.id)draw();else location.hash=h.id}
@@ -419,7 +466,8 @@ function open(k){const h=PH.find(x=>x.tools.includes(k));tabs[h.id]=k;if(route()
 /* ---------- Dialogs ---------- */
 const dlg=$('dlg');let form=null,opener='';
 function show(html){document.body.append($('toast'));if(!dlg.open)opener=document.activeElement?.id||'';dlg.innerHTML=html;if(!dlg.open)dlg.showModal()}
-dlg.addEventListener('close',()=>{form=null;document.body.append($('toast'));$(opener)?.focus({preventScroll:true});setTimeout(nextClash,0)});
+// The browser reports a close slightly late. If another dialog has opened since, leave it alone.
+dlg.addEventListener('close',()=>{if(dlg.open)return;form=null;talking=null;document.body.append($('toast'));$(opener)?.focus({preventScroll:true});setTimeout(nextClash,0)});
 function field([k,l,ty='text',o,req],v,p){
   const id='f-'+k,a=`id="${id}" name="${k}" ${req?'required':''}`,hint=typeof o==='string'&&!['ref','refs'].includes(ty)&&o?`<small>${o}</small>`:'';
   const opt=(val,txt)=>`<option value="${e(val)}" ${val===v?'selected':''}>${e(txt)}</option>`;
@@ -466,7 +514,7 @@ document.addEventListener('submit',ev=>{
 });
 // Shows the menu at once, then again if the server has news and nothing has been typed yet.
 function projects(fresh){
-  if(C?.S.user&&fresh!==true){const was=JSON.stringify(C.S.teams);C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&JSON.stringify(C.S.teams)!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
+  if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.classes]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
   show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
   <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button><button data-act="psample">Add the sample</button></div>
   <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
@@ -488,7 +536,7 @@ function remember(id){try{localStorage.setItem('design-thinking-last',id)}catch{
 async function openTeam(id,stay){tundo=[];tabs={};TP=null;const ok=await C.open(id);rebuild();if(ok)remember(id);if(!stay&&location.hash!=='#overview')location.hash='overview';draw()}
 // Runs a server action from a dialog: locks the buttons, and shows any problem in place.
 async function act(el,fn){
-  const bs=[...el.querySelectorAll('button')],out=dlg.querySelector('#ferr,#perr');if(out)out.hidden=true;bs.forEach(b=>b.disabled=true);
+  const bs=[...el.querySelectorAll('button')],out=dlg.open?dlg.querySelector('#ferr,#perr'):null;if(out)out.hidden=true;bs.forEach(b=>b.disabled=true);
   try{await fn(el)}catch(x){const m=C.friendly(x);if(out?.isConnected){out.textContent=m;out.hidden=false;out.scrollIntoView({block:'nearest'})}else toast(m)}
   finally{bs.forEach(b=>b.disabled=false)}}
 const err='<p id="ferr" class="gap" role="alert" hidden></p>',val=(f,n)=>f.elements[n].value.trim();
@@ -506,15 +554,16 @@ function account(){
 function teamsHtml(){
   if(!C)return '';
   if(!C.S.user)return '<div class="team"><h3>Work as a team</h3><p>Sign in to share a project and edit it together.</p><div class="row"><button class="go" data-act="acct">Sign in</button></div></div>';
-  return C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
+  return (C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
   <div>${l.map((p,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`).join('')||'<p>No projects yet.</p>'}</div>
   <div class="row"><button id="tn-${i}" class="go" data-act="tnew" data-id="${e(t.id)}">Start a team project</button><span>Join code: <b>${e(t.code)}</b></span></div></div>`}).join('')+
-  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><p id="perr" class="gap" role="alert" hidden></p>`}
+  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>Are you an instructor?</summary><form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form></details><p id="perr" class="gap" role="alert" hidden></p>`}
 function teamSettings(id){
   const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted);
   show(`<div class="stackd"><h2 id="dt">${e(t.name)}</h2><p>Give teammates this join code: <b>${e(t.code)}</b></p><p class="soft">Anyone with an account and this code can join and see everything the team has. ${t.owner?'Make a new code if it gets out.':''}</p>
   <div class="row"><button data-act="tcopy" data-id="${e(id)}">Copy an invitation</button>${t.owner?`<button data-act="tcode" data-id="${e(id)}">Make a new code</button>`:''}</div>
   <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(owner)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
+  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${e(t.instructor)} can read everything the team records and comment on it.</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s owner can enter a class code here.</p>'}
   ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`)}
 const sure=(b,q)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=q;return false};   // second click confirms
 const SUBMIT={
@@ -524,9 +573,19 @@ const SUBMIT={
   newpw:async f=>{await C.setPassword(f.elements.pw.value);dlg.close();toast('Password changed')},
   rename:async f=>{await C.rename(val(f,'name'));dlg.close();rebuild();draw();toast('Name saved')},
   tjoin:async f=>{await C.joinTeam(val(f,'code'));projects();toast('You joined the team')},
-  tcreate:async f=>{const id=await C.createTeam(val(f,'tname'));teamSettings(id)}};
+  tcreate:async f=>{const id=await C.createTeam(val(f,'tname'));teamSettings(id)},
+  kcreate:async f=>{const id=await C.createClass(val(f,'kname'));dlg.close();location.hash='class/'+id},
+  kjoin:async f=>{const id=f.dataset.id;await C.joinClass(id,val(f,'kcode'));rebuild();draw();teamSettings(id);toast('Your team joined the class')},
+  say:async f=>{await C.comment(talking.k,talking.id,val(f,'body'));f.reset();$('thread').lastElementChild?.scrollIntoView({block:'nearest'})}};
 const inDlg=(b,fn)=>act(b.closest('.stackd')||b,fn);
 const TEAM_ACT={
+  talk:d=>talk(d.k,d.id),cdone:(d,b)=>inDlg(b,()=>C.markDone(d.k,d.id,!!d.v)),cdrop:(d,b)=>sure(b,'Delete it?')&&inDlg(b,()=>C.dropComment(d.id)),
+  kopen(d){dlg.close();location.hash='class/'+d.id},kload:(d,b)=>{b.disabled=true;loadClass(d.id)},
+  kcode:(d,b)=>sure(b,'Stop the old code working?')&&inDlg(b,async()=>{await C.resetClassCode(d.id);draw();toast('The old code no longer works. Teams already in the class stay.')}),
+  kdel:(d,b)=>sure(b,'Delete this class? Teams keep their work.')&&inDlg(b,async()=>{await C.deleteClass(d.id);rebuild();location.hash='overview';draw();toast('Class deleted')}),
+  kout:(d,b)=>sure(b,'Remove this team?')&&inDlg(b,async()=>{await C.leaveClass(d.id);rebuild();draw();toast('Removed. The team keeps its work.')}),
+  kleave:(d,b)=>sure(b,'Leave? Your instructor will lose access.')&&inDlg(b,async()=>{await C.leaveClass(d.id);rebuild();draw();teamSettings(d.id)}),
+  kcopy:d=>{const k=find(C.S.classes,d.id);copy(`Add your team to "${k.name}" in Design thinking studio.\n1. Open ${location.origin+location.pathname} and sign in.\n2. One person creates a team and shares its join code with teammates.\n3. That person clicks the project name, then Team settings, and enters this class code under Join a class: ${k.code}\nYour instructor will be able to read everything the team records and comment on it.`)},
   acct:account,authgo:d=>authDialog(d.m),signout:(d,b)=>inDlg(b,async()=>{await C.signOut();dlg.close()}),
   topen:(d,b)=>inDlg(b,async()=>{await openTeam(d.id);dlg.close()}),
   tnew:d=>openForm({tid:d.id}),tset:d=>teamSettings(d.id),
@@ -545,7 +604,7 @@ function nextClash(){
   if(c.kind==='pugh'){toast(c.who+' changed that score first, so theirs was kept.');return nextClash()}
   openForm({k:c.kind,id:c.id},c.data,c.deleted?'A teammate deleted this card before your change was saved. Save to bring it back with your version, or cancel.':c.who+' changed this card just before you did. This is your version. Save to replace theirs, or cancel to keep theirs.')}
 // A teammate's change redraws the page, unless you are in the middle of typing on it.
-function remote(){rebuild();if($('main').contains(document.activeElement)&&/TEXTAREA|SELECT|INPUT/.test(document.activeElement.tagName))later=true;else draw()}
+function remote(){rebuild();if(dlg.open&&$('thread')&&TP&&talking)$('thread').innerHTML=talkBox();if($('main').contains(document.activeElement)&&/TEXTAREA|SELECT|INPUT/.test(document.activeElement.tagName))later=true;else draw()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!/TEXTAREA|SELECT|INPUT/.test(document.activeElement?.tagName))draw()},0));
 async function connect(){
   const c=window.DT_CONFIG;if(!c?.url||!c.key||!window.makeCloud)return;
@@ -557,10 +616,10 @@ async function connect(){
     gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project is no longer shared with you, or a teammate deleted it.')},
     recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
     async session(){
-      if(!C.S.user){TP=null;tundo=[];clash=[];return draw()}
+      if(!C.S.user){TP=null;cls=null;tundo=[];clash=[];return draw()}
       let last='';try{last=localStorage.getItem('design-thinking-last')}catch{}
-      const has=C.S.teams.some(t=>t.projects.some(p=>p.id===last&&!p.deleted));
-      if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(!dlg.open||!$('newpw'))projects()}}});
+      const has=C.S.every.some(t=>t.projects.some(p=>p.id===last&&!p.deleted));
+      if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(route()!=='class'&&(!dlg.open||!$('newpw')))projects()}}});
   draw();
 }
 
@@ -604,7 +663,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
   else if(t.dataset.cell)change(()=>{const p=cur();if(t.value==='')delete p.pugh[t.dataset.cell];else p.pugh[t.dataset.cell]=+t.value});
   else if(t.dataset.set)change(()=>{cur()[t.dataset.set]=t.value})});
-addEventListener('hashchange',()=>{draw();scrollTo(0,0);$('nav-'+route())?.scrollIntoView({block:'nearest',inline:'center'});$('main').focus({preventScroll:true})});
+addEventListener('hashchange',()=>{if(route()==='class')loadClass(location.hash.slice(7));draw();scrollTo(0,0);$('nav-'+route())?.scrollIntoView({block:'nearest',inline:'center'});$('main').focus({preventScroll:true})});
 addEventListener('storage',ev=>{if(ev.key===KEY&&ev.newValue){try{if(adopt(JSON.parse(ev.newValue))){undo=[];draw()}}catch{}}});
 
 function start(s){

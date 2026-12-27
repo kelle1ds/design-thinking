@@ -6,7 +6,7 @@
 // teammate changed the same card first, the save is refused and the user is asked what to do.
 window.makeCloud = (sb, ui) => {
   const META = ['name', 'challenge', 'datum', 'chosen', 'why'];
-  const S = { user: null, name: '', teams: [], status: 'saved' };
+  const S = { user: null, name: '', names: new Map(), teams: [], classes: [], every: [], status: 'saved' };
   let P = null;          // the open project: { pid, tid, meta, rows, votes, live, stale, tick, ch }
   let jobs = [], running = false, fails = 0, timer = 0, clashes = new Map(), fetching = null, opening = 0;
 
@@ -27,35 +27,71 @@ window.makeCloud = (sb, ui) => {
   async function loadTeams() {
     if (!S.user) return;
     const uid = S.user.id;
-    const [t, m, p, j] = await Promise.all([
-      ok(sb.from('teams').select('id,name,join_code,created_at').order('created_at')),
+    const [c, t, m, p, j] = await Promise.all([
+      ok(sb.from('classes').select('id,name,join_code,instructor_id,created_at').order('created_at')),
+      ok(sb.from('teams').select('id,name,join_code,class_id,created_at').order('created_at')),
       ok(sb.from('team_members').select('team_id,user_id,role,joined_at').order('joined_at')),
       ok(sb.from('profiles').select('id,name')),
       ok(sb.from('projects').select('id,team_id,name,deleted,created_at').order('created_at'))]);
     if (S.user?.id !== uid) return;
-    const names = new Map(p.map(x => [x.id, x.name]));
+    const names = S.names = new Map(p.map(x => [x.id, x.name]));
     S.name = names.get(uid) || 'Me';
-    S.teams = t.map(x => {
+    const every = t.map(x => {
       const seen = {}, members = m.filter(y => y.team_id === x.id).map(y => {
         const n = names.get(y.user_id) || 'Member', c = seen[n] = (seen[n] || 0) + 1;
         return { id: y.user_id, role: y.role, name: c > 1 ? `${n} (${c})` : n };
       });
-      return { id: x.id, name: x.name, code: x.join_code, members, owner: members.some(y => y.id === uid && y.role === 'owner'), projects: j.filter(y => y.team_id === x.id) };
+      const k = c.find(y => y.id === x.class_id);
+      return { id: x.id, name: x.name, code: x.join_code, members, mine: members.some(y => y.id === uid), owner: members.some(y => y.id === uid && y.role === 'owner'),
+        projects: j.filter(y => y.team_id === x.id), classId: x.class_id, className: k?.name || '', instructor: k ? names.get(k.instructor_id) || 'The instructor' : '' };
     });
+    S.teams = every.filter(x => x.mine);
+    S.classes = c.filter(x => x.instructor_id === uid).map(x => ({ id: x.id, name: x.name, code: x.join_code, teams: every.filter(y => y.classId === x.id) }));
+    S.every = every;                      // teams you are in, plus teams in classes you teach
   }
-  const team = id => S.teams.find(t => t.id === id);
+  const team = id => S.every.find(t => t.id === id);
 
   /* ---------- The open project ---------- */
   function project() {
     if (!P?.meta) return null;
-    const t = team(P.tid), who = id => t?.members.find(m => m.id === id)?.name || 'Former member';
-    const o = { ...P.meta, id: P.pid, team: t ? t.members.map(m => m.name) : [], pugh: {} };
-    const rows = [...P.rows.values()].filter(r => !r.deleted).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1));
+    const t = team(P.tid), uid = S.user?.id;
+    return { raw: shape(P.pid, P.meta, P.rows.values(), P.votes, t), tid: P.tid, tname: t?.name || '', ro: !!t && !t.mine, className: t?.className || '', instructor: t?.instructor || '',
+      comments: [...P.comments.values()].filter(c => !c.deleted).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(c => ({
+        id: c.id, kind: c.kind, target: c.target, body: c.body, done: c.done, teacher: c.from_instructor, mine: c.author_id === uid, at: c.created_at,
+        by: t?.members.find(m => m.id === c.author_id)?.name || S.names.get(c.author_id) || (c.from_instructor ? 'Instructor' : 'Former member') })) };
+  }
+  // Turns database rows into the nested project the screens use.
+  function shape(pid, meta, all, votes, t) {
+    const who = id => t?.members.find(m => m.id === id)?.name || 'Former member';
+    const o = { ...meta, id: pid, team: t ? t.members.map(m => m.name) : [], pugh: {} };
+    const rows = [...all].filter(r => !r.deleted).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.id < b.id ? -1 : 1));
     for (const r of rows) {
       if (r.kind === 'pugh') o.pugh[r.id] = r.data.v;
-      else (o[r.kind] ||= []).push({ ...r.data, id: r.id, by: who(r.created_by), votes: r.kind === 'ideas' ? [...P.votes.values()].filter(v => v.active && v.entry_id === r.id).map(v => v.user_id) : undefined });
+      else (o[r.kind] ||= []).push({ ...r.data, id: r.id, by: who(r.created_by), votes: r.kind === 'ideas' ? [...votes.values()].filter(v => v.active && v.entry_id === r.id).map(v => v.user_id) : undefined });
     }
-    return { raw: o, tid: P.tid, tname: t?.name || '' };
+    return o;
+  }
+
+  // Everything in one class, for the instructor's overview.
+  async function classData(id) {
+    const k = S.classes.find(x => x.id === id), out = [];
+    if (!k) return out;
+    const list = k.teams.flatMap(t => t.projects.filter(p => !p.deleted).map(p => ({ t, id: p.id })));
+    for (let i = 0; i < list.length; i += 30) {
+      const part = list.slice(i, i + 30), ids = part.map(x => x.id);
+      const [meta, rows, com] = await Promise.all([
+        ok(sb.from('projects').select('*').in('id', ids)),
+        all(() => sb.from('entries').select('*').in('project_id', ids).eq('deleted', false).order('project_id').order('kind').order('id')),
+        all(() => sb.from('comments').select('id,project_id,kind,target,done').in('project_id', ids).eq('deleted', false).order('id'))]);
+      for (const { t, id: pid } of part) {
+        const m = meta.find(x => x.id === pid), mine = rows.filter(r => r.project_id === pid);
+        if (!m || m.deleted) continue;
+        const open = new Set(com.filter(c => c.project_id === pid && !c.done).map(c => key(c.kind, c.target)));
+        out.push({ tid: t.id, id: pid, raw: shape(pid, m, mine, new Map(), t), open: open.size, last: Math.max(0, ...mine.map(r => Date.parse(r.updated_at))),
+          counts: t.members.map(u => [u.name, mine.filter(r => r.created_by === u.id && r.kind !== 'pugh').length]) });
+      }
+    }
+    return out;
   }
   const busy = p => jobs.some(j => j.p === p);
 
@@ -66,10 +102,11 @@ window.makeCloud = (sb, ui) => {
     fetching = p; p.stale = false;
     const tick = p.tick;
     try {
-      const [meta, rows, votes] = await Promise.all([
+      const [meta, rows, votes, comments] = await Promise.all([
         ok(sb.from('projects').select('*').eq('id', p.pid)),
         all(() => sb.from('entries').select('*').eq('project_id', p.pid).order('kind').order('id')),
-        all(() => sb.from('votes').select('*').eq('project_id', p.pid).order('entry_id').order('user_id'))]);
+        all(() => sb.from('votes').select('*').eq('project_id', p.pid).order('entry_id').order('user_id')),
+        all(() => sb.from('comments').select('*').eq('project_id', p.pid).order('id'))]);
       if (P !== p) return;
       if (!meta[0] || meta[0].deleted) { close(); ui.gone(); return; }
       if (busy(p) || p.tick !== tick) { p.stale = true; return; }   // something moved while loading: go again
@@ -77,6 +114,7 @@ window.makeCloud = (sb, ui) => {
       for (const [k, r] of p.rows) if (!r.rev) p.rows.delete(k);     // additions the server refused
       for (const r of rows) { const k = key(r.kind, r.id), have = p.rows.get(k); r.rev = Number(r.rev); if (!have || r.rev >= have.rev) p.rows.set(k, r); }
       p.votes = new Map(votes.map(v => [key(v.entry_id, v.user_id), v]));
+      p.comments = new Map(comments.map(c => [c.id, c]));
       const known = team(p.tid)?.members;
       if (!known || rows.some(r => r.created_by && !known.some(m => m.id === r.created_by))) await loadTeams().catch(() => {});
       if (P !== p) return;
@@ -108,6 +146,11 @@ window.makeCloud = (sb, ui) => {
     if (jobs.some(j => j.p === p && j.key === key('vote', v.entry_id)) && v.user_id === S.user?.id) return;
     p.votes.set(key(v.entry_id, v.user_id), v); ui.changed();
   }
+  function onComment(p, c) {
+    if (P !== p || !c?.id) return;
+    p.tick++; p.comments.set(c.id, c); ui.changed();
+    if (c.author_id && !S.names.has(c.author_id)) loadTeams().then(ui.changed).catch(() => {});
+  }
   function onMeta(p, m) {
     if (P !== p || !m?.id) return;
     p.tick++;
@@ -118,7 +161,7 @@ window.makeCloud = (sb, ui) => {
 
   async function open(pid) {
     close();
-    const p = P = { pid, tid: null, meta: null, rows: new Map(), votes: new Map(), live: false, stale: false, tick: 0, ch: null };
+    const p = P = { pid, tid: null, meta: null, rows: new Map(), votes: new Map(), comments: new Map(), live: false, stale: false, tick: 0, ch: null };
     const turn = ++opening;
     try { await refetch(); } catch (e) { if (P === p) close(); throw e; }
     if (P !== p || turn !== opening || !p.meta) return false;
@@ -126,6 +169,7 @@ window.makeCloud = (sb, ui) => {
     p.ch = sb.channel('project:' + pid)
       .on('postgres_changes', { ...f, table: 'entries', filter: mine }, x => onEntry(p, x.new))
       .on('postgres_changes', { ...f, table: 'votes', filter: mine }, x => onVote(p, x.new))
+      .on('postgres_changes', { ...f, table: 'comments', filter: mine }, x => onComment(p, x.new))
       .on('postgres_changes', { ...f, table: 'projects', filter: `id=eq.${pid}` }, x => onMeta(p, x.new))
       .subscribe(st => { p.live = st === 'SUBSCRIBED'; if (p.live && P === p) refetch().catch(() => {}); });
     return true;
@@ -201,7 +245,7 @@ window.makeCloud = (sb, ui) => {
   const auth = async q => { const { data, error } = await q; if (error) throw error; return data; };
   function setUser(u) {
     if ((u?.id || null) === (S.user?.id || null)) return;
-    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.name = ''; }
+    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.classes = []; S.every = []; S.names = new Map(); S.name = ''; }
     S.user = u || null;
     if (!u) return ui.session();
     loadTeams().catch(e => ui.error(friendly(e))).then(() => S.user?.id === u.id && ui.session());
@@ -210,7 +254,19 @@ window.makeCloud = (sb, ui) => {
   sb.auth.onAuthStateChange((ev, s) => setTimeout(() => { setUser(s?.user); if (ev === 'PASSWORD_RECOVERY') ui.recovery(); }, 0));
 
   return {
-    S, project, open, close, push, refetch, loadTeams, friendly, team,
+    S, project, open, close, push, refetch, loadTeams, friendly, team, classData,
+    // Comments are saved straight away rather than queued, so a problem shows beside what you typed.
+    async comment(kind, target, body) {
+      const p = P, [c] = await ok(sb.from('comments').insert({ id: crypto.randomUUID(), project_id: p.pid, kind, target, body }).select());
+      onComment(p, c);
+    },
+    async markDone(kind, target, done) { const p = P; for (const c of await ok(sb.from('comments').update({ done }).match({ project_id: p.pid, kind, target }).select())) onComment(p, c); },
+    async dropComment(id) { const p = P; for (const c of await ok(sb.from('comments').update({ deleted: true }).eq('id', id).select())) onComment(p, c); },
+    async createClass(name) { const id = await ok(sb.rpc('create_class', { class_name: name })); await loadTeams(); return id; },
+    async joinClass(t, code) { await ok(sb.rpc('join_class', { team: t, code })); await loadTeams(); },
+    async leaveClass(t) { await ok(sb.rpc('leave_class', { team: t })); if (P?.tid === t && !team(t)?.mine) close(); await loadTeams(); },
+    async resetClassCode(id) { await ok(sb.rpc('reset_class_code', { class: id })); await loadTeams(); },
+    async deleteClass(id) { await ok(sb.rpc('delete_class', { class: id })); if (P && team(P.tid)?.classId === id && !team(P.tid).mine) close(); await loadTeams(); },
     pending: () => jobs.length,
     signUp: async (name, email, password) => !!(await auth(sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: here() } }))).session,
     signIn: (email, password) => auth(sb.auth.signInWithPassword({ email, password })),
