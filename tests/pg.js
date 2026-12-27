@@ -7,7 +7,7 @@ export async function makeDb() {
   await pg.exec(`
     create role anon nologin; create role authenticated nologin;
     create schema auth; grant usage on schema auth to anon, authenticated;
-    create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, raw_user_meta_data jsonb default '{}');
+    create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, raw_user_meta_data jsonb default '{}', email_confirmed_at timestamptz default now(), created_at timestamptz default now());
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     -- Mimic Supabase's older, permissive defaults so the test proves our own revokes work.
@@ -23,8 +23,11 @@ export async function makeDb() {
     insert into public.projects (id, team_id, name) values ('00000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', 'Old');
     insert into public.entries (project_id, kind, id, data, created_at) values ('00000000-0000-4000-8000-000000000003', 'ideas', 'old', '{"text":"Old card"}', '2026-01-01');`);
   await pg.exec(await file('002_instructor.sql'));
+  await pg.exec(`insert into public.classes (name, join_code, instructor_id) values ('Old', 'OLD', '00000000-0000-4000-8000-000000000001')`);
+  await pg.exec(await file('003_roles.sql'));
+  const oldClass = (await pg.query(`select c.active, r.instructor, r.asked_at is not null as asked from public.classes c join public.site_roles r on r.user_id = c.instructor_id`)).rows[0];
   const kept = (await pg.query(`select rev::int, updated_at = created_at as same, data->>'text' as text from public.entries`)).rows[0];
-  const upgradeOk = kept.rev === 1 && kept.same && kept.text === 'Old card';
+  const upgradeOk = kept.rev === 1 && kept.same && kept.text === 'Old card' && !oldClass.active && !oldClass.instructor && oldClass.asked;
   await pg.exec(`delete from public.teams; delete from auth.users;`);
   // Run one statement as a signed-in user (or as anon when uid is null).
   const as = (uid, sql, params = []) => pg.transaction(async tx => {

@@ -10,7 +10,7 @@ try {
   const { pg, as, user, upgradeOk } = await makeDb();
   log('Upgrading keeps existing cards unchanged', upgradeOk);
   const q = async (...a) => (await as(...a)).rows;
-  const denied = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n === 0, n ? 'got ' + n + ' rows' : 'no rows'); } catch (e) { log(name, /permission denied|row-level security|Only a team owner|Sign in first|No team|cannot be moved|violates|No class|Only the instructor|Only the author/.test(e.message), e.message); } };
+  const denied = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n === 0, n ? 'got ' + n + ' rows' : 'no rows'); } catch (e) { log(name, /permission denied|row-level security|Only a team owner|Sign in first|No team|cannot be moved|violates|No class|Only the instructor|Only the author|Only the developer|Only approved instructors|no longer on the team|No confirmed account/.test(e.message), e.message); } };
   const works = async (name, ...a) => { try { const r = await as(...a); const n = r.rows.length || r.affectedRows || 0; log(name, n > 0, n + ' rows'); return r.rows; } catch (e) { log(name, false, e.message); return []; } };
 
   const ann = await user('ann@example.com', 'Ann'), ben = await user('ben@example.com', 'Ben'), eve = await user('eve@example.com', 'Eve');
@@ -70,6 +70,39 @@ try {
 
   // Classes and comments. Tess teaches; Eve teaches a different class.
   const tess = await user('tess@example.com', 'Tess');
+  // Roles. Dee is the developer.
+  const dee = await user('dee@example.com', 'Dee'), role = async u => (await q(u, `select * from site_roles`))[0];
+  await denied('Nobody can create a class without approval', tess, `select create_class('x')`);
+  for (const [who, u] of [['A member', ben], ['A signed-out visitor', null]]) {
+    await denied(`${who} cannot make anyone the developer`, u, `select private.make_developer('ben@example.com')`);
+    await denied(`${who} cannot approve an instructor directly`, u, `select private.apply_instructor($1, true)`, [ben]);
+    await denied(`${who} cannot approve through the app`, u, `select set_instructor($1, true)`, [ben]);
+    await denied(`${who} cannot see the site lists`, u, `select site_overview()`);
+    await denied(`${who} cannot add a role by hand`, u, `insert into site_roles (user_id, developer) values ($1, true) returning user_id`, [ben]);
+  }
+  await denied('A signed-out visitor cannot ask to be an instructor', null, `select ask_instructor()`);
+  await denied('A signed-out visitor cannot read roles', null, `select * from site_roles`);
+  await pg.query(`insert into auth.users (email, email_confirmed_at) values ('fake@example.com', null)`);
+  let un = ''; try { await pg.query(`select private.make_developer('fake@example.com')`); } catch (e) { un = e.message; } log('An unconfirmed address cannot become the developer', /No confirmed account/.test(un));
+  await pg.query(`delete from auth.users where email = 'fake@example.com'`);
+  await pg.query(`select private.make_developer('tess@example.com')`); await pg.query(`select private.make_developer(' Dee@Example.com ')`);
+  log('Choosing a new developer replaces the old one', (await role(dee)).developer && !(await role(tess)).developer);
+  await q(dee, `select set_instructor($1, false)`, [tess]);
+  await works('Tess asks to be an instructor', tess, `select ask_instructor()`); await q(tess, `select ask_instructor()`);
+  log('Asking does not grant anything', (await role(tess)).instructor === false && (await role(tess)).asked_at !== null);
+  await denied('Someone waiting still cannot create a class', tess, `select create_class('x')`);
+  await denied('An applicant cannot approve themselves', tess, `select set_instructor($1, true)`, [tess]);
+  await denied('An applicant cannot edit their role', tess, `update site_roles set instructor = true`);
+  await denied('Nobody can delete a role by hand', tess, `delete from site_roles`);
+  log('Nobody sees other people’s roles', (await q(ben, `select * from site_roles`)).length === 0);
+  log('The developer sees one request, others see none', (await q(dee, `select site_requests() n`))[0].n === 1 && (await q(tess, `select site_requests() n`))[0].n === 0);
+  await q(dee, `select set_instructor($1, true)`, [tess]); await q(dee, `select set_instructor($1, true)`, [eve]);
+  log('Approval clears the request', (await role(tess)).instructor && (await role(tess)).asked_at === null);
+  const ov = JSON.stringify((await q(dee, `select site_overview() o`))[0].o);
+  log('The developer’s lists show accounts but no projects or join codes', ov.includes('tess@example.com') && ov.includes('Alpha') && !ov.includes('Jar') && !ov.includes(code) && !ov.includes(pid));
+  for (const t of ['teams', 'projects', 'entries', 'votes', 'comments', 'team_members']) await denied(`The developer has no access to other teams’ ${t}`, dee, `select * from ${t}`);
+  await denied('The developer cannot edit a card', dee, `update entries set data = '{}' where project_id = $1`, [pid]);
+  await denied('The developer cannot remove a member', dee, `select remove_member($1, $2)`, [team, ben]);
   const klass = (await works('Tess creates a class', tess, `select create_class('ENGR 450') id`))[0].id;
   const kcode = (await q(tess, `select join_code from classes`))[0].join_code;
   await q(eve, `select create_class('Other')`);
@@ -83,6 +116,23 @@ try {
   log('The instructor sees student names', (await q(tess, `select name from profiles order by 1`)).map(r => r.name).join() === 'Ann,Ben,Tess');
   log('Students see the instructor’s name', (await q(ben, `select name from profiles order by 1`)).map(r => r.name).join() === 'Ann,Ben,Tess');
   log('Students see their class and no other', (await q(ben, `select name from classes`)).map(r => r.name).join() === 'ENGR 450');
+  await q(dee, `select set_instructor($1, false)`, [tess]);
+  for (const t of ['teams', 'projects', 'entries', 'team_members']) await denied(`A removed instructor can no longer read ${t}`, tess, `select * from ${t}`);
+  log('A removed instructor no longer sees student names', (await q(tess, `select name from profiles`)).map(r => r.name).join() === 'Tess');
+  await denied('A removed instructor cannot comment', tess, `insert into comments (project_id, kind, body) values ($1, 'project', 'x') returning id`, [pid]);
+  await denied('A paused class cannot be joined', ann, `select join_class($1, $2)`, [team, kcode]);
+  await denied('An instructor cannot un-pause their class', tess, `update classes set active = true`);
+  await q(dee, `select set_instructor($1, true)`, [tess]); await works('Approving again restores the class', tess, `select * from entries`);
+  await denied('An instructor cannot approve instructors', tess, `select set_instructor($1, true)`, [ben]);
+  await denied('An instructor cannot see the site lists', tess, `select site_overview()`);
+  await denied('An instructor cannot choose a team’s leader', tess, `select make_leader($1, $2)`, [team, ben]);
+  await denied('A member cannot make themselves leader', ben, `select make_leader($1, $2)`, [team, ben]);
+  await denied('A signed-out visitor cannot choose a leader', null, `select make_leader($1, $2)`, [team, ben]);
+  await denied('Leadership cannot go to someone outside the team', ann, `select make_leader($1, $2)`, [team, eve]);
+  await works('The leader hands over', ann, `select make_leader($1, $2)`, [team, ben]);
+  log('There is exactly one leader, the new one', (await q(ann, `select user_id from team_members where role = 'owner'`)).map(r => r.user_id).join() === ben);
+  await denied('The old leader has given up those rights', ann, `select reset_join_code($1)`, [team]);
+  await q(ben, `select make_leader($1, $2)`, [team, ann]);
   await denied('The instructor cannot add a card', tess, add, [pid, 't', { text: 'x' }]);
   await denied('The instructor cannot edit a card', tess, `update entries set data = '{"text":"x"}' where project_id = $1`, [pid]);
   await denied('The instructor cannot delete a card', tess, `update entries set deleted = true where project_id = $1`, [pid]);

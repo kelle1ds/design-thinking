@@ -83,7 +83,7 @@ export async function makeServer({ pg, as, user }) {
         async signUp({ email, password, options }) { if (accounts.has(email)) return { data: {}, error: { message: 'User already registered' } }; const a = { email, password, id: await user(email, options.data.name) }; accounts.set(email, a); return { data: { session: login(a) }, error: null }; },
         async signInWithPassword({ email, password }) { const a = accounts.get(email); return a?.password === password ? { data: { session: login(a) }, error: null } : { data: {}, error: { message: 'Invalid login credentials' } }; },
         async signOut() { c.uid = null; emit('SIGNED_OUT', null); return { error: null }; },
-        resetPasswordForEmail: async () => ({ data: {}, error: null }), updateUser: async () => ({ data: {}, error: null })
+        resetPasswordForEmail: async () => ({ data: {}, error: null }), updateUser: async ({ password }) => { for (const a of accounts.values()) if (a.id === c.uid) a.password = password; return { data: {}, error: null }; }
       }
     };
     return c;

@@ -110,6 +110,20 @@ try {
 
   // Instructor: class, read-only view, comments
   const T = window.T = await launch(); await signUp(T, 'Tess');
+  log('A new account is not offered the class form', !T.q('#kcreate'));
+  await T.click('#iask'); await check('Tess asks for access and is told to wait', () => T.dlg().includes('Request sent') || T.q('#dlg').textContent.includes('waiting for approval'), () => T.dlg());
+  const V = window.V = await launch(); await signUp(V, 'Dee'); log('An ordinary account has no admin button', !V.q('[data-act=admin]'));
+  await V.go('admin'); log('Typing the admin address does nothing for others', !V.text().includes('Site admin')); await V.go('overview');
+  await base.pg.query(`select private.make_developer('dee@example.com')`);
+  await V.click(() => V.btn('Close')); await V.click('#projects'); await check('The developer sees that a request is waiting', () => V.q('#ag').textContent.includes('1 request waiting'), () => V.dlg());
+  await V.click('#ag'); await check('The admin page lists accounts, emails and teams', () => V.text().includes('tess@example.com') && V.text().includes('Alpha') && V.text().includes('Team leader'), () => V.text());
+  log('It shows no project names', !V.text().includes('Easier jar'));
+  await V.click('main [data-act=iset][data-v="1"]:not([data-sure])'); await check('Approving clears the request', () => V.text().includes('Nobody is waiting'), () => V.text());
+  await T.click(() => T.btn('Close')); await T.click('#projects'); await check('Tess is now offered the class form', () => T.q('#kcreate'), () => T.dlg());
+  await V.click('#acct'); log('The account window shows the role', V.dlg().includes('Developer and Instructor')); await V.click('[data-act=chpw]');
+  V.fill('#a-now', 'not-it'); V.fill('#a-pw', 'another-test-pass'); await V.submit('#chpass'); await check('Changing a password needs the current one', () => V.dlg().includes('current password is not right'), () => V.dlg());
+  V.fill('#a-now', 'test-only-pass'); await V.submit('#chpass'); await check('The password changes', () => !V.q('#dlg').open && V.q('#toast').textContent.includes('Password changed'), () => V.dlg());
+  await V.click('#acct'); await V.click('#so'); await V.click('#acct'); V.fill('#a-email', 'dee@example.com'); V.fill('#a-pw', 'another-test-pass'); await V.submit('#signin'); await check('The new password works', () => V.q('#acct').textContent === 'Dee');
   T.fill('#a-kname', 'ENGR 450'); await T.submit('#kcreate');
   const kcode = await check('Tess creates a class and sees its code', () => T.text().includes('No teams yet') && /[0-9A-F]{5}-[0-9A-F]{5}/.exec(T.text())?.[0], () => T.text());
   log('No comment buttons before the team joins a class', !A.q('[data-act=talk]') && !A.q('#nav-comments'));
@@ -143,6 +157,13 @@ try {
   const kd = () => T.q('[data-act=kdel]'); await T.click(kd); await T.click(kd); await check('Tess deletes the class', () => T.text().includes('Easier jar opening') && !T.w.location.hash.includes('class'));
   T.f.remove(); T.c.channels = []; await A.go('ideate');
 
+  // Handing over the team
+  await A.click('#projects'); await A.click('[data-act=tset]'); const tl = () => A.q('[data-act=tlead]'); await A.click(tl); await A.click(tl);
+  await check('Ann hands the team to Ben', () => !A.q('[data-act=tlead]') && /Ben \(team leader\)/.test(A.dlg()), () => A.dlg()); await A.click(() => A.btn('Close'));
+  await B.click('#projects'); await wait(200); await B.click('[data-act=tset]'); const tb = () => B.q('[data-act=tlead]'); await B.click(tb); await B.click(tb);
+  await check('Ben can hand it back', () => /Ann \(team leader\)/.test(B.dlg()), () => B.dlg()); await B.click(() => B.btn('Close'));
+  const Verr = V.errors; V.f.remove(); V.c.channels = [];
+
   // Leaving and access
   await A.click('#projects'); await A.click('[data-act=tset]'); const kick = () => A.qa('[data-act=tkick]').find(b => /Remove/.test(b.textContent)); await A.click(kick); log('Removing someone asks first', !!kick() && A.dlg().includes('Remove them?')); await A.click(kick);
   await check('Ben is removed', () => !A.dlg().includes('Ben'));
@@ -153,7 +174,7 @@ try {
   await A.click('[data-act=tset]'); await A.click('[data-act=trest]'); await check('And can restore it', () => !A.dlg().includes('Deleted projects'));
   await A.click(() => A.btn('Close')); await A.click('#acct'); await A.click('#so'); await check('Signing out returns to this device’s projects', () => A.q('#acct').textContent === 'Sign in' && !A.text().includes('Shared with'));
   log('No team content is left in the browser after signing out', !JSON.stringify(A.store).includes('Magnet'));
-  log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length && !T.errors.length, [...A.errors, ...B.errors, ...A2.errors, ...T.errors].join(' | '));
+  log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length && !T.errors.length && !Verr.length, [...A.errors, ...B.errors, ...A2.errors, ...T.errors, ...Verr].join(' | '));
 } catch (e) { log('Test run crashed', false, e.stack); }
 const bad = res.filter(r => !r.ok);
 document.getElementById('sum').textContent = `Finished: ${res.length - bad.length} of ${res.length} passed`;
