@@ -320,7 +320,7 @@ const me=()=>{const p=cur();if(TP)return C.S.name;return p.team.includes(db.me)?
 /* ---------- Views ---------- */
 const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not done'}"><rect x="1.5" y="1.5" width="17" height="17" fill="${on?'#14151c':'none'}" stroke="#14151c" stroke-width="2"/>${on?'<path d="M5 10.5l3.4 3.4L15 6.5" fill="none" stroke="#fff" stroke-width="2.4"/>':''}</svg>`;
 const goBtn=(k,txt,cls='')=>`<button id="go-${k}-${cls}" class="${cls}" data-act="tool" data-k="${k}">${txt}</button>`;
-const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':'overview'};
+const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':h==='admin'&&C?.S.role.developer?'admin':'overview'};
 
 function home(p){
   const nx=PH.flatMap(h=>h.ck.map(c=>[h,c])).find(([,c])=>!c[2](p));
@@ -358,6 +358,22 @@ function talk(k,id){
   talking={k,id};
   show(`<div class="stackd"><h2 id="dt">${e(about(k,id))}</h2><div id="thread" class="thread">${talkBox()}</div><form id="say"><label for="a-body">Add a comment<small>The whole team${TP.instructor?' and '+(TP.ro?'you':e(TP.instructor)):''} can see it.</small><textarea id="a-body" name="body" maxlength="4000" required autofocus></textarea></label>${err}<div class="row"><button class="go">Post comment</button><button type="button" class="push" data-act="close">Close</button></div></form></div>`)}
 
+/* ---------- The developer's page ---------- */
+let adm=null;
+async function loadAdmin(){
+  const mine=adm={data:adm?.data,err:''};
+  try{const d=await C.overview();if(adm===mine)mine.data=d}catch(x){mine.err=C.friendly(x)}
+  if(adm===mine&&route()==='admin')draw()}
+function adminView(){
+  if(!adm)loadAdmin();const d=adm.data,rows=(h,l)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${l.join('')}</tbody></table></div>`;
+  const mail=a=>e(a.email)+(a.confirmed?'':' <span class="gap">(not confirmed)</span>'),asks=d?d.accounts.filter(a=>a.asked):[];
+  return `<section><div class="wrap"><div class="tool"><div><h1>Site admin</h1><p>Approve instructors and see who is using the site. Teams’ projects are not shown here. You can open only those of your own teams and classes.</p></div><button id="aload" data-act="aload">Refresh</button></div>
+  ${adm.err?`<p class="gap" role="alert">${e(adm.err)}</p>`:''}${!d?(adm.err?'':'<p>Loading…</p>'):`
+  <h2 style="margin:10px 0">Instructor requests</h2>${asks.length?`<div class="list">${asks.map(a=>`<div class="card"><h3>${e(a.name)}</h3><p>${mail(a)}</p><p class="soft">Anyone can type any name. Approve only an address you recognize.</p><div class="row"><button class="go" data-act="iset" data-id="${e(a.id)}" data-v="1">Approve</button><button data-act="iset" data-id="${e(a.id)}">Decline</button></div></div>`).join('')}</div>`:'<p>Nobody is waiting.</p>'}
+  <h2 style="margin:34px 0 10px">Accounts (${d.accounts.length})</h2>${rows(['Name','Email','Role','Joined','Instructor access'],d.accounts.map(a=>`<tr><th scope="row">${e(a.name)}</th><td>${mail(a)}</td><td>${[a.developer&&'Developer',a.instructor&&'Instructor',+a.leads&&'Team leader',+a.teams>+a.leads&&'Member'].filter(Boolean).join(', ')||'No team yet'}</td><td>${nice(day2(Date.parse(a.created)))}</td><td>${a.instructor?`<button class="text" data-act="iset" data-id="${e(a.id)}" data-sure="Remove? Their classes will pause.">Remove</button>`:`<button class="text" data-act="iset" data-id="${e(a.id)}" data-v="1" data-sure="Make them an instructor?">Make instructor</button>`}</td></tr>`))}
+  <h2 style="margin:34px 0 10px">Classes (${d.classes.length})</h2>${d.classes.length?rows(['Class','Instructor','Teams','Status'],d.classes.map(k=>`<tr><th scope="row">${e(k.name)}</th><td>${e(k.instructor)}</td><td>${k.teams}</td><td>${k.active?'Active':'Paused'}</td></tr>`)):'<p>No classes yet.</p>'}
+  <h2 style="margin:34px 0 10px">Teams (${d.teams.length})</h2>${d.teams.length?rows(['Team','Team leader','People','Class'],d.teams.map(t=>`<tr><th scope="row">${e(t.name)}</th><td>${e(t.leader)||'Nobody'}</td><td>${t.members}</td><td>${e(t.class)||'None'}</td></tr>`)):'<p>No teams yet.</p>'}`}</div></section>`}
+
 /* ---------- The instructor's class page ---------- */
 let cls=null;
 async function loadClass(id){
@@ -371,9 +387,9 @@ function classView(id){
     ${r?`<td><button data-act="topen" data-id="${e(r.id)}">Open ${e(r.p.name)}</button></td>${PH.map(h=>{const d=h.ck.map(c=>c[2](r.p)),n=d.filter(Boolean).length;return `<td><div class="dots">${d.map((_,i)=>`<u class="${i<n?'on':''}"></u>`).join('')}</div><small>${n} of ${d.length}</small></td>`}).join('')}<td>${r.last?nice(day2(r.last)):'No cards yet'}</td><td>${r.open||'None'}</td>`:`<td colspan="9">${cls.rows?'No project yet':'Loading…'}</td>`}
     <td><button class="text" data-act="kout" data-id="${e(t.id)}">Remove</button></td></tr>`;
   return `<section><div class="wrap"><div class="tool"><div><h1>${e(k.name)}</h1><p>${plural(k.teams.length,'team')}. You can read their work and comment on it, but not change it.</p></div><button id="kload" data-act="kload" data-id="${e(id)}">Refresh</button></div>
-  <div class="team"><p>Give teams this class code: <b>${e(k.code)}</b></p><p class="soft">Each team’s owner enters it under Projects, Team settings. Don’t confuse it with a team’s own join code.</p><div class="row"><button data-act="kcopy" data-id="${e(id)}">Copy instructions for teams</button><button data-act="kcode" data-id="${e(id)}">Make a new code</button><button class="text push" data-act="kdel" data-id="${e(id)}">Delete class</button></div></div>
+  <div class="team"><p>Give teams this class code: <b>${e(k.code)}</b></p><p class="soft">Each team’s leader enters it under Projects, Team settings. Don’t confuse it with a team’s own join code.</p><div class="row"><button data-act="kcopy" data-id="${e(id)}">Copy instructions for teams</button><button data-act="kcode" data-id="${e(id)}">Make a new code</button><button class="text push" data-act="kdel" data-id="${e(id)}">Delete class</button></div></div>
   ${cls.err?`<p class="gap" role="alert" style="margin-top:18px">${e(cls.err)}</p>`:''}
-  ${k.teams.length?`<div class="scroll" style="margin-top:22px"><table class="class"><thead><tr><th scope="col">Team</th><th scope="col">Project</th>${PH.map(h=>`<th scope="col">${h.t}</th>`).join('')}<th scope="col">Last change</th><th scope="col">Open comments</th><th scope="col"><span class="soft">Class</span></th></tr></thead><tbody>${k.teams.map(t=>{const l=(cls.rows||[]).filter(r=>r.tid===t.id);return l.length?l.map(r=>row(t,r)).join(''):row(t)}).join('')}</tbody></table></div><p class="soft" style="margin-top:14px">Phase columns count finished checklist steps. The number after each name is how many cards that person added. It says nothing about quality, or work done outside the app.</p>`:'<div class="empty" style="margin-top:22px"><h3>No teams yet</h3><p>Teams appear here when their owner enters the class code.</p></div>'}</div></section>`}
+  ${k.teams.length?`<div class="scroll" style="margin-top:22px"><table class="class"><thead><tr><th scope="col">Team</th><th scope="col">Project</th>${PH.map(h=>`<th scope="col">${h.t}</th>`).join('')}<th scope="col">Last change</th><th scope="col">Open comments</th><th scope="col"><span class="soft">Class</span></th></tr></thead><tbody>${k.teams.map(t=>{const l=(cls.rows||[]).filter(r=>r.tid===t.id);return l.length?l.map(r=>row(t,r)).join(''):row(t)}).join('')}</tbody></table></div><p class="soft" style="margin-top:14px">Phase columns count finished checklist steps. The number after each name is how many cards that person added. It says nothing about quality, or work done outside the app.</p>`:'<div class="empty" style="margin-top:22px"><h3>No teams yet</h3><p>Teams appear here when their leader enters the class code.</p></div>'}</div></section>`}
 const day2=ms=>{const d=new Date(ms);return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 function note(k,x,c,p){
   const n=k==='ideas'&&find(p.needs,x.need),on=k==='ideas'&&x.votes.includes(myKey());
@@ -453,11 +469,11 @@ function reportView(p){
 function draw(){
   const p=cur(),r=route(),f=document.activeElement?.id;if(!TP)db.cur=p.id;later=false;
   $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();
-  const inClass=r==='class';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
+  const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
   $('nav').innerHTML=[['overview','Overview'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
-  $('main').innerHTML=inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
+  $('main').innerHTML=r==='admin'?adminView():inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
   if(p.ro&&!inClass){for(const b of $('main').querySelectorAll('[data-act=add],[data-act=edit]'))b.remove();for(const b of $('main').querySelectorAll('[data-act=vote],[data-act=choose],[data-set],[data-cell]'))b.disabled=true}
   if(f&&!dlg.open)$(f)?.focus({preventScroll:true});
 }
@@ -514,7 +530,7 @@ document.addEventListener('submit',ev=>{
 });
 // Shows the menu at once, then again if the server has news and nothing has been typed yet.
 function projects(fresh){
-  if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.classes]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
+  if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.classes,C.S.role,C.S.waiting]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
   show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
   <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button><button data-act="psample">Add the sample</button></div>
   <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
@@ -544,26 +560,26 @@ const inp=(n,l,ty,x='')=>`<label for="a-${n}">${l}<input id="a-${n}" name="${n}"
 function authDialog(m='in'){
   const up=m==='up',fg=m==='forgot';
   show(`<form id="${fg?'forgot':up?'signup':'signin'}"><h2 id="dt">${fg?'Reset your password':up?'Create an account':'Sign in'}</h2>
-  ${up?'<p class="soft">Teammates see your name and what you add, but not your email. Don’t put names or private details of the people you interview in the app.</p>'+inp('name','Your name','text','maxlength="60" autocomplete="name"'):''}
+  ${up?'<p class="soft">Teammates see your name and what you add, but not your email. The person who runs this site can see your email. Don’t put names or private details of the people you interview in the app.</p>'+inp('name','Your name','text','maxlength="60" autocomplete="name"'):''}
   ${inp('email','Email','email','autocomplete="email"')}${fg?'':inp('pw',up?'Password <small>At least 8 characters</small>':'Password','password',up?'minlength="8" autocomplete="new-password"':'autocomplete="current-password"')}
   ${err}<div class="row"><button class="go">${fg?'Send a reset link':up?'Create account':'Sign in'}</button><button type="button" data-act="close">Cancel</button></div>
   <div class="row">${up||fg?'<button type="button" class="text" data-act="authgo" data-m="in">I have an account</button>':'<button type="button" class="text" data-act="authgo" data-m="up">Create an account</button><button type="button" class="text" data-act="authgo" data-m="forgot">Forgot your password?</button>'}</div></form>`)}
 function account(){
   if(!C.S.user)return authDialog();
-  show(`<div class="stackd"><h2 id="dt">Your account</h2><p class="soft">Signed in as ${e(C.S.user.email)}. On a shared computer, sign out when you finish.</p><form id="rename" class="inline"><label for="a-name">Your name<input id="a-name" name="name" maxlength="60" required value="${e(C.S.name)}"></label><button>Save name</button></form>${err}<div class="row"><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`)}
+  show(`<div class="stackd"><h2 id="dt">Your account</h2><p class="soft">Signed in as ${e(C.S.user.email)}. On a shared computer, sign out when you finish.</p><form id="rename" class="inline"><label for="a-name">Your name<input id="a-name" name="name" maxlength="60" required value="${e(C.S.name)}"></label><button>Save name</button></form>${C.S.role.developer||C.S.role.instructor?`<p>Your role: <b>${[C.S.role.developer&&'Developer',C.S.role.instructor&&'Instructor'].filter(Boolean).join(' and ')}</b></p>`:''}${err}<div class="row"><button data-act="chpw">Change password</button><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`)}
 function teamsHtml(){
   if(!C)return '';
   if(!C.S.user)return '<div class="team"><h3>Work as a team</h3><p>Sign in to share a project and edit it together.</p><div class="row"><button class="go" data-act="acct">Sign in</button></div></div>';
-  return (C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
+  return (C.S.role.developer?`<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${C.S.waiting?`, ${plural(C.S.waiting,'request')} waiting`:''}</button></div></div>`:'')+(C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
   <div>${l.map((p,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`).join('')||'<p>No projects yet.</p>'}</div>
   <div class="row"><button id="tn-${i}" class="go" data-act="tnew" data-id="${e(t.id)}">Start a team project</button><span>Join code: <b>${e(t.code)}</b></span></div></div>`}).join('')+
-  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>Are you an instructor?</summary><form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form></details><p id="perr" class="gap" role="alert" hidden></p>`}
+  `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>${C.S.role.instructor?'Create a class':'Are you an instructor?'}</summary>${C.S.role.instructor?`<form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form>`:C.S.role.asked_at?'<p style="padding-bottom:14px">Your request is waiting for approval. Open this menu again later to check.</p>':'<p>Instructors create classes, read their teams’ work and comment on it. The site’s developer approves each one, and will see your name and email.</p><div style="padding:10px 0 14px"><button id="iask" data-act="iask">Ask for instructor access</button></div>'}</details><p id="perr" class="gap" role="alert" hidden></p>`}
 function teamSettings(id){
   const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted);
   show(`<div class="stackd"><h2 id="dt">${e(t.name)}</h2><p>Give teammates this join code: <b>${e(t.code)}</b></p><p class="soft">Anyone with an account and this code can join and see everything the team has. ${t.owner?'Make a new code if it gets out.':''}</p>
   <div class="row"><button data-act="tcopy" data-id="${e(id)}">Copy an invitation</button>${t.owner?`<button data-act="tcode" data-id="${e(id)}">Make a new code</button>`:''}</div>
-  <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(owner)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
-  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${e(t.instructor)} can read everything the team records and comment on it.</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s owner can enter a class code here.</p>'}
+  <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(team leader)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tlead" data-id="${e(id)}" data-m="${e(m.id)}">Make leader</button><button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
+  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${t.paused?'The class is paused, so its instructor can’t see your work now.':e(t.instructor)+' can read everything the team records and comment on it.'}</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s leader can enter a class code here.</p>'}
   ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`)}
 const sure=(b,q)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=q;return false};   // second click confirms
 const SUBMIT={
@@ -571,6 +587,7 @@ const SUBMIT={
   signup:async f=>{const m=val(f,'email');if(await C.signUp(val(f,'name'),m,f.elements.pw.value))dlg.close();else show(`<div class="stackd"><h2 id="dt">Check your email</h2><p>We sent a link to ${e(m)}. Open it to finish, then sign in.</p><div class="row"><button data-act="close">Close</button></div></div>`)},
   forgot:async f=>{await C.forgot(val(f,'email'));show('<div class="stackd"><h2 id="dt">Check your email</h2><p>If there is an account with that address, a reset link is on its way.</p><div class="row"><button data-act="close">Close</button></div></div>')},
   newpw:async f=>{await C.setPassword(f.elements.pw.value);dlg.close();toast('Password changed')},
+  chpass:async f=>{await C.changePassword(f.elements.now.value,f.elements.pw.value);dlg.close();toast('Password changed')},
   rename:async f=>{await C.rename(val(f,'name'));dlg.close();rebuild();draw();toast('Name saved')},
   tjoin:async f=>{await C.joinTeam(val(f,'code'));projects();toast('You joined the team')},
   tcreate:async f=>{const id=await C.createTeam(val(f,'tname'));teamSettings(id)},
@@ -579,6 +596,11 @@ const SUBMIT={
   say:async f=>{await C.comment(talking.k,talking.id,val(f,'body'));f.reset();$('thread').lastElementChild?.scrollIntoView({block:'nearest'})}};
 const inDlg=(b,fn)=>act(b.closest('.stackd')||b,fn);
 const TEAM_ACT={
+  chpw(){show(`<form id="chpass"><h2 id="dt">Change password</h2>${inp('now','Current password','password','autocomplete="current-password"')}${inp('pw','New password <small>At least 8 characters. Don’t reuse one from another site.</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Change password</button><button type="button" data-act="acct">Cancel</button></div></form>`)},
+  admin(){dlg.close();if(route()==='admin')loadAdmin();else location.hash='admin'},aload:(d,b)=>{b.disabled=true;loadAdmin()},
+  iask:(d,b)=>inDlg(b,async()=>{await C.askInstructor();projects(true);toast('Request sent')}),
+  iset:(d,b)=>(!d.sure||sure(b,d.sure))&&inDlg(b,async()=>{await C.setInstructor(d.id,!!d.v);await loadAdmin();toast('Saved')}),
+  tlead:(d,b)=>sure(b,'Hand over? You become a member.')&&inDlg(b,async()=>{await C.makeLeader(d.id,d.m);teamSettings(d.id);toast('The team has a new leader')}),
   talk:d=>talk(d.k,d.id),cdone:(d,b)=>inDlg(b,()=>C.markDone(d.k,d.id,!!d.v)),cdrop:(d,b)=>sure(b,'Delete it?')&&inDlg(b,()=>C.dropComment(d.id)),
   kopen(d){dlg.close();location.hash='class/'+d.id},kload:(d,b)=>{b.disabled=true;loadClass(d.id)},
   kcode:(d,b)=>sure(b,'Stop the old code working?')&&inDlg(b,async()=>{await C.resetClassCode(d.id);draw();toast('The old code no longer works. Teams already in the class stay.')}),
@@ -616,10 +638,10 @@ async function connect(){
     gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project is no longer shared with you, or a teammate deleted it.')},
     recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
     async session(){
-      if(!C.S.user){TP=null;cls=null;tundo=[];clash=[];return draw()}
+      if(!C.S.user){TP=null;cls=null;adm=null;tundo=[];clash=[];return draw()}
       let last='';try{last=localStorage.getItem('design-thinking-last')}catch{}
       const has=C.S.every.some(t=>t.projects.some(p=>p.id===last&&!p.deleted));
-      if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(route()!=='class'&&(!dlg.open||!$('newpw')))projects()}}});
+      if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(!['class','admin'].includes(route())&&(!dlg.open||!$('newpw')))projects()}}});
   draw();
 }
 
@@ -663,7 +685,7 @@ document.addEventListener('change',ev=>{const t=ev.target;
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
   else if(t.dataset.cell)change(()=>{const p=cur();if(t.value==='')delete p.pugh[t.dataset.cell];else p.pugh[t.dataset.cell]=+t.value});
   else if(t.dataset.set)change(()=>{cur()[t.dataset.set]=t.value})});
-addEventListener('hashchange',()=>{if(route()==='class')loadClass(location.hash.slice(7));draw();scrollTo(0,0);$('nav-'+route())?.scrollIntoView({block:'nearest',inline:'center'});$('main').focus({preventScroll:true})});
+addEventListener('hashchange',()=>{if(route()==='class')loadClass(location.hash.slice(7));if(route()==='admin')loadAdmin();draw();scrollTo(0,0);$('nav-'+route())?.scrollIntoView({block:'nearest',inline:'center'});$('main').focus({preventScroll:true})});
 addEventListener('storage',ev=>{if(ev.key===KEY&&ev.newValue){try{if(adopt(JSON.parse(ev.newValue))){undo=[];draw()}}catch{}}});
 
 function start(s){

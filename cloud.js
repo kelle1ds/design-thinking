@@ -6,7 +6,8 @@
 // teammate changed the same card first, the save is refused and the user is asked what to do.
 window.makeCloud = (sb, ui) => {
   const META = ['name', 'challenge', 'datum', 'chosen', 'why'];
-  const S = { user: null, name: '', names: new Map(), teams: [], classes: [], every: [], status: 'saved' };
+  const NOROLE = { developer: false, instructor: false, asked_at: null };
+  const S = { user: null, name: '', role: NOROLE, waiting: 0, names: new Map(), teams: [], classes: [], every: [], status: 'saved' };
   let P = null;          // the open project: { pid, tid, meta, rows, votes, live, stale, tick, ch }
   let jobs = [], running = false, fails = 0, timer = 0, clashes = new Map(), fetching = null, opening = 0;
 
@@ -27,13 +28,16 @@ window.makeCloud = (sb, ui) => {
   async function loadTeams() {
     if (!S.user) return;
     const uid = S.user.id;
-    const [c, t, m, p, j] = await Promise.all([
-      ok(sb.from('classes').select('id,name,join_code,instructor_id,created_at').order('created_at')),
+    const [r, c, t, m, p, j] = await Promise.all([
+      ok(sb.from('site_roles').select('developer,instructor,asked_at').eq('user_id', uid)),
+      ok(sb.from('classes').select('id,name,join_code,instructor_id,active,created_at').order('created_at')),
       ok(sb.from('teams').select('id,name,join_code,class_id,created_at').order('created_at')),
       ok(sb.from('team_members').select('team_id,user_id,role,joined_at').order('joined_at')),
       ok(sb.from('profiles').select('id,name')),
       ok(sb.from('projects').select('id,team_id,name,deleted,created_at').order('created_at'))]);
+    const waiting = r[0]?.developer ? await ok(sb.rpc('site_requests', {})) : 0;
     if (S.user?.id !== uid) return;
+    S.role = r[0] || NOROLE; S.waiting = waiting;
     const names = S.names = new Map(p.map(x => [x.id, x.name]));
     S.name = names.get(uid) || 'Me';
     const every = t.map(x => {
@@ -43,10 +47,10 @@ window.makeCloud = (sb, ui) => {
       });
       const k = c.find(y => y.id === x.class_id);
       return { id: x.id, name: x.name, code: x.join_code, members, mine: members.some(y => y.id === uid), owner: members.some(y => y.id === uid && y.role === 'owner'),
-        projects: j.filter(y => y.team_id === x.id), classId: x.class_id, className: k?.name || '', instructor: k ? names.get(k.instructor_id) || 'The instructor' : '' };
+        projects: j.filter(y => y.team_id === x.id), classId: x.class_id, className: k?.name || '', paused: !!k && !k.active, instructor: k?.active ? names.get(k.instructor_id) || 'The instructor' : '' };
     });
     S.teams = every.filter(x => x.mine);
-    S.classes = c.filter(x => x.instructor_id === uid).map(x => ({ id: x.id, name: x.name, code: x.join_code, teams: every.filter(y => y.classId === x.id) }));
+    S.classes = c.filter(x => x.instructor_id === uid && x.active).map(x => ({ id: x.id, name: x.name, code: x.join_code, teams: every.filter(y => y.classId === x.id) }));
     S.every = every;                      // teams you are in, plus teams in classes you teach
   }
   const team = id => S.every.find(t => t.id === id);
@@ -240,12 +244,14 @@ window.makeCloud = (sb, ui) => {
     if (/fetch|network|load failed/i.test(m)) return 'Can’t reach the server. Check your connection and try again.';
     if (/check constraint/i.test(m)) return 'It is too long.';
     if (/row-level security|permission denied/i.test(m)) return 'You no longer have access to this team.';
+    if (/only a team owner/i.test(m)) return 'Only the team leader can do that.';
+    if (/should be different|same.*password/i.test(m)) return 'Choose a password you are not using now.';
     return m || 'Something went wrong. Try again.';
   }
   const auth = async q => { const { data, error } = await q; if (error) throw error; return data; };
   function setUser(u) {
     if ((u?.id || null) === (S.user?.id || null)) return;
-    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.classes = []; S.every = []; S.names = new Map(); S.name = ''; }
+    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.role = NOROLE; S.waiting = 0; S.classes = []; S.every = []; S.names = new Map(); S.name = ''; }
     S.user = u || null;
     if (!u) return ui.session();
     loadTeams().catch(e => ui.error(friendly(e))).then(() => S.user?.id === u.id && ui.session());
@@ -267,6 +273,15 @@ window.makeCloud = (sb, ui) => {
     async leaveClass(t) { await ok(sb.rpc('leave_class', { team: t })); if (P?.tid === t && !team(t)?.mine) close(); await loadTeams(); },
     async resetClassCode(id) { await ok(sb.rpc('reset_class_code', { class: id })); await loadTeams(); },
     async deleteClass(id) { await ok(sb.rpc('delete_class', { class: id })); if (P && team(P.tid)?.classId === id && !team(P.tid).mine) close(); await loadTeams(); },
+    async askInstructor() { await ok(sb.rpc('ask_instructor', {})); await loadTeams(); },
+    async setInstructor(target, allowed) { await ok(sb.rpc('set_instructor', { target, allowed })); await loadTeams(); },
+    overview: () => ok(sb.rpc('site_overview', {})),
+    async makeLeader(t, member) { await ok(sb.rpc('make_leader', { team: t, member })); await loadTeams(); },
+    async changePassword(now, next) {
+      const { error } = await sb.auth.signInWithPassword({ email: S.user.email, password: now });
+      if (error) throw /invalid login/i.test(error.message) ? new Error('Your current password is not right.') : error;
+      await auth(sb.auth.updateUser({ password: next }));
+    },
     pending: () => jobs.length,
     signUp: async (name, email, password) => !!(await auth(sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: here() } }))).session,
     signIn: (email, password) => auth(sb.auth.signInWithPassword({ email, password })),

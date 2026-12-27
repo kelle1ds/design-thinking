@@ -6,7 +6,10 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 
 1. Sign up at [supabase.com](https://supabase.com) and create a new project. Choose a region near your students. Keep the database password in a password manager; the app never needs it.
 2. Open **SQL Editor**, start a new query, paste in all of [supabase/schema.sql](supabase/schema.sql) and click **Run**. Run it once, in a new project only. If anything fails, nothing is changed.
-3. Do the same with [supabase/002_instructor.sql](supabase/002_instructor.sql), which adds classes and comments. If your database already has teams in it, run only this second file. It keeps existing work. Run it **before** uploading the matching version of the app, because the new app cannot load teams without it.
+3. Do the same with [supabase/002_instructor.sql](supabase/002_instructor.sql), which adds classes and comments. 
+4. Then do the same with [supabase/003_roles.sql](supabase/003_roles.sql), which adds the developer and instructor roles.
+
+If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 
 ## 2. Set up sign-in
 
@@ -30,18 +33,28 @@ The publishable key is meant to be public. The access rules in the database prot
 3. Open the same project in both. A card added in one should appear in the other within a second or two.
 4. Sign in with a third account that is not on the team. It should see none of the team's work.
 
+## Choosing the developer
+
+The developer approves instructors. There is one, and only someone with access to the Supabase project can choose who it is.
+
+1. Create an account on the site, open the link in the confirmation email, and sign in.
+2. In Supabase's **SQL Editor**, run this with your own address: `select private.make_developer('you@example.com');`
+3. Reload the site. **Site admin** is now at the top of the project menu.
+
+Running it again with another address moves the role to that person. Do not save your address in this repository.
+
 ## Using it with a class
 
-1. The instructor signs in, opens the project menu, opens **Are you an instructor?** and creates a class.
+1. The instructor signs in, opens the project menu, opens **Are you an instructor?** and asks for access. After the developer approves the request in **Site admin**, the same place lets them create a class.
 2. The class page shows a class code. **Copy instructions for teams** gives you text to send to students.
-3. Each team's owner opens **Team settings** and enters the class code.
+3. Each team's leader opens **Team settings** and enters the class code.
 4. The class page then lists every team with its progress, last change and open comments. Open a project to read it and comment.
 
 Comments are visible to the whole team. Anyone on the team, or the instructor, can mark a conversation as done. There are no email notices for new comments; open ones are counted in the app's menu.
 
 ## Good to know
 
-- **Who counts as an instructor:** anyone with an account can create a class, but a class sees nothing until a team's owner enters its code. Give students the code yourself, so they know whose it is.
+- **Who counts as an instructor:** only people the developer approves. Names are whatever someone typed, so approve by email address. Removing an instructor pauses their classes: they can no longer read or comment, and teams keep their work. Even an approved instructor sees nothing until a team's leader enters the class code.
 
 - **Pausing:** a free Supabase project is paused after about a week with little activity, such as over a break. Supabase emails the owner first, and you can restore it from the dashboard. Paid plans are not paused.
 - **Backups:** do not count on automatic backups on the free plan. Ask teams to use **Download a backup** in the project menu at milestones.

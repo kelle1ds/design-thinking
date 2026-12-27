@@ -29,6 +29,15 @@ With accounts turned on, people sign in, join a team with a code, and edit share
 
 An instructor can create a class. Teams that enter its code let the instructor read their work, follow their progress on one page and comment on any card, phase or project. Instructors cannot change a team's work, and a team can leave the class at any time.
 
+### Roles
+
+| Role | Who | What they can do |
+|---|---|---|
+| Developer | One person, set in the database | Approve or remove instructors; see lists of accounts, classes and teams. No extra access to projects |
+| Instructor | Approved by the developer | Create classes, read their teams' work, comment |
+| Team leader | Whoever creates the team, until they hand it over | Manage members and codes, join a class |
+| Member | Anyone who joins with the team's code | Edit the team's projects, comment |
+
 The sample project, including its people, quotes and measurements, is made up.
 
 ## Files
@@ -38,6 +47,7 @@ The sample project, including its people, quotes and measurements, is made up.
 - `cloud.js`: accounts, teams and syncing
 - `supabase/schema.sql`: database tables and access rules
 - `supabase/002_instructor.sql`: adds classes, the instructor view and comments
+- `supabase/003_roles.sql`: adds the developer and approved instructors
 - `tests/`: browser tests
 
 ## Planned next
