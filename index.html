@@ -356,6 +356,14 @@ const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not
 const goBtn=(k,txt,cls='')=>`<button id="go-${k}-${cls}" class="${cls}" data-act="tool" data-k="${k}">${txt}</button>`;
 const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':h==='admin'&&C?.S.role.developer?'admin':'overview'};
 
+// Practice projects, listed on every Overview except an instructor's: near the top of a sample, at the end of real work.
+const PRACTICE=[['jar','Easier jar opening','Everyday products','Help people with weak or painful hands open jars on their own.',sample],
+ ['lamp','A desk lamp worth keeping','Industrial design','Design a lamp that feels good to use, looks right when it is off, and can be repaired.',lamp],
+ ['jack','A safer scissor jack','Mechanical engineering','Design a car jack that a nervous first-time user can turn without strain and trust to hold.',jack]];
+const practised=n=>db.projects.find(x=>x.sample&&x.name===n);
+function practice(p){return `<section id="practice"><div class="wrap"><div class="tool"><div><h2>Practice projects</h2><p>Made-up examples to explore or finish. Your copy is saved only in this browser.</p></div></div>
+  <div class="list">${PRACTICE.map(([k,n,f,t])=>`<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!TP&&p.sample&&p.name===n?'<span>Open now</span>':`<button id="pr-${k}" data-act="practise" data-w="${k}" aria-label="${practised(n)?'Continue':'Open'}: ${n}">${practised(n)?'Continue':'Open'}</button>`}</div></div>`).join('')}</div></div></section>`}
+
 function home(p){
   const nx=PH.flatMap(h=>h.ck.map(c=>[h,c])).find(([,c])=>!c[2](p));
   const pairs=[...new Map(p.loops.filter(l=>PN.indexOf(l.from)>PN.indexOf(l.to)).map(l=>[l.from+l.to,l])).values()];
@@ -365,8 +373,8 @@ function home(p){
   <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
   <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
   ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
-  <section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
-  ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>`;
+  ${!TP&&p.sample?practice(p):''}<section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
+  ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>${p.ro||!TP&&p.sample?'':practice(p)}`;
 }
 
 function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><span class="push">${cbtn(k,x.id)}<button id="ed-${e(x.id)}" class="text" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></span></div>`}
@@ -707,6 +715,7 @@ const ACT={
   projects,pnew(){leaveTeam();openForm({})},pedit:d=>openForm({id:d.id}),
   popen(d){dlg.close();leaveTeam();db.cur=d.id;tabs={};save();draw();location.hash='overview'},
   pdel(d){dlg.close();leaveTeam();change(()=>{db.projects=db.projects.filter(p=>p.id!==d.id)});toast('Project deleted',1)},
+  practise(d){const[,n,,,make]=PRACTICE.find(x=>x[0]===d.w),has=practised(n);leaveTeam();if(has){db.cur=has.id;tabs={};save();draw()}else change(()=>{const p=make();db.projects.push(p);db.cur=p.id;tabs={}});location.hash='overview';scrollTo(0,0)},
   psample(d){dlg.close();leaveTeam();change(()=>{const p=d.w==='lamp'?lamp():d.w==='jack'?jack():sample();db.projects.push(p);db.cur=p.id});location.hash='overview'},
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
   pcopy:()=>copy(JSON.stringify(cur())),pimport:()=>importText($('paste').value),
