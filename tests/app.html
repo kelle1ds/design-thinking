@@ -34,18 +34,25 @@ try {
   window.A = A; window.B = B;
 
   await check('Without signing in, the sample still opens', () => A.text().includes('Easier jar opening') && A.q('#acct').textContent === 'Sign in');
-  await A.click('#projects'); await A.click('#ps-lamp'); await check('The desk lamp practice project opens', () => A.text().includes('A desk lamp worth keeping') && A.q('#me').value === 'Noor', () => A.text());
+  await A.click('#projects'); await A.click('#ps-lamp'); await check('The desk lamp demonstration project opens', () => A.text().includes('A desk lamp worth keeping') && A.q('#me').value === 'Noor', () => A.text());
   await A.go('ideate'); await A.click('#tab-pugh'); log('Its concept comparison adds up', [...A.qa('.pugh tfoot tr:first-child td')].map(x => x.textContent).join() === '0,−1,+9,+5' && A.q('.pugh tfoot .go')?.dataset.id === 'c2', A.qa('.pugh tfoot tr:first-child td').map(x => x.textContent).join());
   await A.go('trace'); log('Its trace links quotes to results', A.text().includes('It works fine') && A.text().includes('4 N, smooth') && !A.text().includes('No evidence linked') && !A.text().includes('no need'), A.text().slice(0, 300));
-  await A.click('#projects'); await A.click('#ps-jack'); await check('The scissor jack practice project opens', () => A.text().includes('A safer scissor jack') && A.q('#me').value === 'Ana', () => A.text());
+  await A.click('#projects'); await A.click('#ps-jack'); await check('The scissor jack demonstration project opens', () => A.text().includes('A safer scissor jack') && A.q('#me').value === 'Ana', () => A.text());
   await A.go('ideate'); await A.click('#tab-pugh'); log('Its comparison adds up too', [...A.qa('.pugh tfoot tr:first-child td')].map(x => x.textContent).join() === '0,+5,−1,−7' && A.q('.pugh tfoot .go')?.dataset.id === 'c1', A.qa('.pugh tfoot tr:first-child td').map(x => x.textContent).join());
   await A.go('trace'); log('Its trace links quotes to results too', A.text().includes('sure it was going to fold') && A.text().includes('117 N at the handle') && !A.text().includes('No evidence linked') && !A.text().includes('no need'), A.text().slice(0, 300));
   await A.click('#undo');
   await A.click('#undo'); await A.go('overview'); await check('The jar opener is still there', () => A.text().includes('Easier jar opening'));
-  log('Overview lists all three practice projects', A.qa('#practice .card').length === 3 && !A.q('#pr-jar') && A.q('#pr-lamp').textContent === 'Open', A.q('#practice')?.innerText);
+  log('Overview lists all three demonstration projects', A.qa('#practice .card').length === 3 && !A.q('#pr-jar') && A.q('#pr-lamp').textContent === 'Open', A.q('#practice')?.innerText);
   await A.click('#pr-jack'); await check('One opens straight from Overview', () => A.text().includes('nervous first-time user can set up') && !A.q('#pr-jack') && A.q('#pr-jar').textContent === 'Continue', () => A.text());
   await A.click('#pr-jar'); await A.click('#pr-jack'); log('Opening it again continues the same copy', JSON.parse(A.store['design-thinking-studio-v1']).projects.length === 2, A.store['design-thinking-studio-v1'].slice(0, 200));
   await A.click('#pr-jar');
+  log('The first page is now called Challenge', A.q('#nav-overview').textContent === 'Challenge' && !A.q('nav').innerText.includes('Overview'));
+  log('Four design challenges are listed', A.qa('#challenges .card').length === 4);
+  const bars = u => u.qa('.phase i').map(x => x.textContent.trim()[0]).join('');
+  for (const k of ['meds', 'pantry', 'stairs', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
+  { const p = JSON.parse(A.store['design-thinking-studio-v1']).projects.at(-1); log('Every other page starts empty', ['needs', 'reqs', 'ideas', 'protos', 'builds', 'tests', 'feedback', 'loops', 'actions', 'risks'].every(k => p[k].length === 0) && p.interviews.length === 4); }
+  for (const h of ['define', 'ideate', 'prototype', 'test', 'implement', 'trace', 'report']) await A.go(h); log('Empty pages open without errors', A.errors.length === 0, A.errors.join()); await A.go('overview');
+  for (let i = 0; i < 4; i++) await A.click('#undo');
   await A.click('#acct'); A.fill('#a-email', 'no@example.com'); A.fill('#a-pw', 'wrong'); await A.submit('#signin');
   await check('A wrong password gives a clear message', () => A.dlg().includes('don’t match')); await A.click(() => A.btn('Cancel'));
   await signUp(A, 'Ann'); await signUp(B, 'Ben');
@@ -64,8 +71,17 @@ try {
   if (!B.q('[data-act=topen]')) { log('Ben’s project menu shows the new project without a reload', false, B.dlg()); } else log('Ben’s project menu shows the new project without a reload', true);
   if (B.q('[data-act=topen]')) await B.click('[data-act=topen]');
   await check('Ben opens it', () => B.text().includes('Shared with Alpha'));
-  await B.click('#pr-lamp'); await check('A practice project can be opened from a team project', () => B.text().includes('A desk lamp worth keeping') && !B.text().includes('Shared with Alpha'), () => B.text().slice(0, 300));
+  await B.click('#pr-lamp'); await check('A demonstration project can be opened from a team project', () => B.text().includes('A desk lamp worth keeping') && !B.text().includes('Shared with Alpha'), () => B.text().slice(0, 300));
   await B.click('#projects'); await B.click('[data-act=topen]'); await check('Ben returns to the team project', () => B.text().includes('Shared with Alpha'));
+
+  // A challenge started by one member is shared, and counted as nobody's work
+  await A.click('#ch-stairs'); await A.click('#ct-0'); await check('Ann starts a challenge with the team', () => !A.q('#dlg').open && A.text().includes('Heavy loads up the stairs') && A.text().includes('Shared with Alpha') && bars(A) === '300000', () => A.dlg() + bars(A));
+  await A.go('empathize'); log('Supplied interviews are not credited to Ann', A.qa('.card .foot').length === 4 && A.qa('.card .foot').every(x => x.innerText.includes('Supplied with the challenge')), A.text().slice(0, 500));
+  await A.go('report'); log('Nor counted as hers in the report', /Ann\s*0/.test(A.text()), A.text().slice(-400));
+  await B.click('#ch-stairs'); await B.click('#ct-0'); await check('Ben gets the same copy, not a second one', () => !B.q('#dlg').open && B.text().includes('Heavy loads up the stairs'), () => B.dlg());
+  log('Only one copy exists', (await base.pg.query("select count(*)::int c from projects where name like 'Heavy loads%' and not deleted")).rows[0].c === 1);
+  await base.pg.query("update projects set deleted = true where name like 'Heavy loads%'");
+  for (const u of [A, B]) { await u.click('#projects'); await u.click(() => u.qa('[data-act=topen]').find(b => b.parentElement.textContent.includes('Easier jar'))); await until(() => u.text().includes('Easier jar opening') && u.text().includes('Shared with Alpha')); }
 
   // Live updates both ways
   await A.go('ideate'); await B.go('ideate');
@@ -145,9 +161,12 @@ try {
   await A.click('#projects'); await A.click('[data-act=tset]');
   A.fill('#a-kcode', code10); await A.submit('#kjoin'); await check('Entering a team code by mistake is explained', () => A.dlg().includes('No class has that code'), () => A.dlg());
   A.fill('#a-kcode', kcode); await A.submit('#kjoin'); await check('Ann joins the class and sees who can read the work', () => A.dlg().includes('ENGR 450') && A.dlg().includes('Tess can read everything'), () => A.dlg());
-  await A.click(() => A.btn('Close')); await T.click('#kload');
+  await A.click(() => A.btn('Close'));
+  await base.pg.query("update projects set deleted = false where name like 'Heavy loads%'"); await T.click('#kload');
+  await check('On the class page, supplied interviews count for nobody', () => T.text().includes('Heavy loads') && /Ann 0, Ben 0/.test(T.text()), () => T.text());
+  await base.pg.query("update projects set deleted = true where name like 'Heavy loads%'"); await T.click('#kload'); await until(() => !T.text().includes('Heavy loads'));
   await check('The class page shows the team, its progress and who added cards', () => T.text().includes('Alpha') && T.text().includes('3 of 3') && /Ann \d+, Ben \d+/.test(T.text()), () => T.text());
-  await T.click('main [data-act=topen]'); await check('Tess opens the project and is told it is read only', () => T.text().includes('but not change it'), () => T.text()); log('Practice projects stay out of an instructor’s reading view', !T.q('#practice'));
+  await T.click('main [data-act=topen]'); await check('Tess opens the project and is told it is read only', () => T.text().includes('but not change it'), () => T.text()); log('Demonstration projects stay out of an instructor’s reading view', !T.q('#practice'));
   let leaks = []; for (const h of ['empathize', 'define', 'ideate', 'prototype', 'test', 'implement']) { await T.go(h); for (const s of T.qa('.tabs [data-act=tool]').map(b => b.id)) { await T.click('#' + s); if (T.q('main [data-act=add],main [data-act=edit]') || T.qa('main [data-act=vote],main [data-act=choose],main [data-set],main [data-cell]').some(x => !x.disabled)) leaks.push(s); } }
   log('No screen offers the instructor a way to edit', !leaks.length, leaks.join());
   await T.go('trace'); await T.go('report'); log('Tess can read the report', T.text().includes('Entries by team member'));
@@ -185,7 +204,7 @@ try {
   await check('Ben is put back on his own work and told why', () => !B.text().includes('Too late') && B.q('#mel').hidden === false && B.q('#toast').textContent.length > 5, () => B.q('#toast').textContent);
   log('Nothing Ben did after removal was stored', (await base.pg.query(`select count(*)::int c from entries where data->>'text' = 'Too late'`)).rows[0].c === 0);
   await A.click(() => A.btn('Back to projects')); await A.click('[data-act=tdel]'); await A.click('[data-act=tdel]'); await check('Ann deletes the project', () => A.dlg().includes('No projects yet') && !A.text().includes('Shared with'));
-  await A.click('[data-act=tset]'); await A.click('[data-act=trest]'); await check('And can restore it', () => !A.dlg().includes('Deleted projects'));
+  await A.click('[data-act=tset]'); const gone = () => A.qa('[data-act=trest]').find(b => b.parentElement.textContent.includes('Easier jar')); await A.click(gone); await check('And can restore it', () => A.dlg().includes('Back to projects') && !gone(), () => A.dlg()); await A.click(() => A.btn('Back to projects')); await check('It is back in the team list', () => A.qa('[data-act=topen]').some(b => b.parentElement.textContent.includes('Easier jar')), () => A.dlg());
   await A.click(() => A.btn('Close')); await A.click('#acct'); await A.click('#so'); await check('Signing out returns to this device’s projects', () => A.q('#acct').textContent === 'Sign in' && !A.text().includes('Shared with'));
   log('No team content is left in the browser after signing out', !JSON.stringify(A.store).includes('Magnet'));
   log('No script errors', !A.errors.length && !B.errors.length && !A2.errors.length && !T.errors.length && !Verr.length, [...A.errors, ...B.errors, ...A2.errors, ...T.errors, ...Verr].join(' | '));
