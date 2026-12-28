@@ -1,4 +1,4 @@
--- Design thinking studio: classes, instructor view and comments.
+-- Design Challenge Studio: classes, instructor view and comments.
 -- Run this once, after schema.sql: SQL Editor > New query > paste > Run.
 -- It only adds to what is there. Existing teams, projects and cards are kept.
 --

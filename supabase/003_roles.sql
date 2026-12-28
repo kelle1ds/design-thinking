@@ -1,4 +1,4 @@
--- Design thinking studio: site roles (developer and instructor) and passing on team leadership.
+-- Design Challenge Studio: site roles (developer and instructor) and passing on team leadership.
 -- Run this once, after 002_instructor.sql: SQL Editor > New query > paste > Run.
 -- Existing teams, projects, cards and comments are kept.
 --

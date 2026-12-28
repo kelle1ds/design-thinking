@@ -1,4 +1,4 @@
--- Design thinking studio: database for accounts, teams and shared projects.
+-- Design Challenge Studio: database for accounts, teams and shared projects.
 -- Run this once in a NEW Supabase project: SQL Editor > New query > paste > Run.
 -- Every table is locked down so people can only reach the teams they belong to.
 
