@@ -130,6 +130,7 @@ th,td{padding:9px 10px;text-align:left;vertical-align:top;border-bottom:1.5px so
 .pugh th:first-child{position:sticky;left:0;background:var(--bg);width:30%}
 .pugh select{min-width:104px}
 .pugh tfoot td{font-size:26px;font-weight:800}
+.n2r{min-width:820px}.n2r th[rowspan]{width:32%;font-weight:600}.n2r tbody{border-bottom:3px solid var(--line)}
 .trace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.5fr);gap:22px;padding-block:24px;border-top:1.5px solid var(--line)}
 .trace>div{display:grid;gap:10px;align-content:start}
 .trace h3{font-size:14px;color:var(--soft);font-weight:600}
@@ -204,7 +205,7 @@ const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const PH=[
  {id:'empathize',t:'Empathize',c:'#ffe14d',r:'-1.2deg',q:'Who are we designing for?',d:'Watch and listen before you solve anything. Collect what people really say and do, not what you expect them to.',tools:['interviews','empathy'],
   ck:[['Talk to at least three people','interviews',p=>p.interviews.length>=3],['Record a direct quote from each one','interviews',p=>p.interviews.length>0&&p.interviews.every(x=>x.quote)],['Fill all four parts of the empathy map','empathy',p=>['Says','Thinks','Does','Feels'].every(g=>p.empathy.some(x=>x.group===g))]]},
- {id:'define',t:'Define',c:'#ff9ec4',r:'.9deg',q:'What problem is worth solving?',d:'Turn what you heard into clear needs, then into requirements you can measure. A good requirement says how you will know it has been met.',tools:['needs','reqs'],
+ {id:'define',t:'Define',c:'#ff9ec4',r:'.9deg',q:'What problem is worth solving?',d:'Turn what you heard into clear needs, then into requirements you can measure. A good requirement says how you will know it has been met.',tools:['needs','reqs','n2r'],
   ck:[['Write a need backed by evidence','needs',p=>p.needs.some(n=>links(p.interviews,n.evidence).length)],['Give every need at least one requirement','reqs',p=>p.needs.length>0&&p.needs.every(n=>p.reqs.some(r=>r.needs.includes(n.id)))],['Give every requirement a measurable target','reqs',p=>p.reqs.length>0&&p.reqs.every(r=>r.metric&&r.target)]]},
  {id:'ideate',t:'Ideate',c:'#8fd6ff',r:'-.6deg',q:'What could we make?',d:'Go for quantity first and hold back judgement. Then compare the strongest concepts against your requirements.',tools:['ideas','pugh'],
   ck:[['Collect at least ten ideas','ideas',p=>p.ideas.length>=10],['Mark at least three as concepts to compare','ideas',p=>concepts(p).length>=3],['Score them and choose one','pugh',p=>!!find(p.ideas,p.chosen)&&concepts(p).some(c=>c.id!==p.datum&&p.reqs.length&&p.reqs.every(r=>(r.id+'|'+c.id) in p.pugh))]]},
@@ -233,6 +234,7 @@ const T={
   how:['Say what the design must do, not how it does it.','Give a number and a unit, or a clear pass or fail condition.','Use Must for anything the design fails without. Priority sets the weight in the concept comparison: Must 3, Should 2, Could 1.'],
   f:[['name','The design must…','text','',1],['metric','Measured by'],['target','Target','text','For example: 20 N or less'],['priority','Priority','select',['Must','Should','Could']],['needs','Needs this answers','refs','needs']],
   h:x=>x.name,tag:x=>[x.priority],b:(x,p)=>[['Measured by',x.metric],['Target',x.target],['Answers',links(p.needs,x.needs).map(sentence).join('; ')||'No need linked yet']]},
+ n2r:{t:'Needs to requirements',d:'Every need beside the requirements that answer it. The table fills itself in from your needs and requirements.'},
  ideas:{t:'Idea wall',one:'idea',d:'Everyone adds ideas, then votes. Mark the strongest as concepts to compare them.',
   how:['Set ten minutes and aim for ten ideas each.','No criticism while the ideas are coming.','Vote last. Then edit the strongest ideas and set them to "Concept".'],
   f:[['text','Idea',area,'',1],['stage','Stage','select',['Idea','Concept']],['need','Need it answers','ref','needs']]},
@@ -265,7 +267,7 @@ const T={
   f:[['failure','What could go wrong?','text','',1],['effect','What would happen to the user?',area],['cause','Likely cause'],['s','Severity','ten','1 is minor, 10 is dangerous',1],['o','Likelihood','ten','1 is rare, 10 is almost certain',1],['d','Detection','ten','1 is easy to catch, 10 is hidden',1],['action','What will you do about it?',area]],
   h:x=>x.failure,tag:x=>['Priority '+rpn(x)],sort:(a,b)=>rpn(b)-rpn(a),b:x=>[['Effect',x.effect],['Cause',x.cause],['Scores','Severity '+x.s+', likelihood '+x.o+', detection '+x.d],['Action',x.action||'None yet']]}
 };
-const LISTS=Object.keys(T).filter(k=>k!=='pugh');
+const LISTS=Object.keys(T).filter(k=>T[k].f);
 const PROMPTS=['Substitute: what material or part could you swap?','Combine: what could this share with something already in the room?','Adapt: who has solved this in another field?','Modify: what if it were ten times bigger, or tiny?','Put to another use: what everyday object already does part of this?','Eliminate: what if it had no moving parts?','Reverse: what if the user stayed still and the object moved?','What would you make with only $5?','What would the worst possible solution be? Now flip it.','How would you solve it with no electricity?'];
 
 /* ---------- Helpers ---------- */
@@ -411,7 +413,7 @@ const PRACTICE=[['jar','Easier jar opening','Everyday products','Help people wit
 const practised=n=>db.projects.find(x=>x.sample&&x.name===n);
 const begun=n=>db.projects.find(x=>!x.sample&&x.name===n),teamsNow=()=>C?.S.user?C.S.teams:[];
 const shared=(t,n)=>t.projects.find(x=>!x.deleted&&x.name===n);
-function challenges(p){return `<section id="challenges"><div class="wrap"><div class="tool"><div><h2>Design challenges</h2><p>An overview of each challenge. When you start one, the Empathize page is done for you, with made-up interviews. Your team completes the rest, from Define to Implement.</p>${!C?.S.user?'<p class="soft">You need an account to start a challenge.</p>':teamsNow().length?'':'<p class="soft">Working as a team? Create or join your team first, so everyone shares one copy.</p>'}</div></div>
+function challenges(p){return `<section id="challenges"><div class="wrap"><div class="tool"><div><h2>Design challenges</h2><p>An overview of each challenge. When you start one, the Empathize page is done for you, with made-up interviews. Your team completes the rest, from Define to Implement.</p><p id="own"><b>Have your own idea?</b> You or your team can come up with your own challenge instead. Open <b>Projects</b> at the top of the page and start a new project.</p>${!C?.S.user?'<p class="soft">You need an account to start one of the challenges below.</p>':teamsNow().length?'':'<p class="soft">Working as a team? Create or join your team first, so everyone shares one copy.</p>'}</div></div>
   <div class="list">${CHALLENGES.map(([k,n,f,t])=>{const go=teamsNow().length?'Start':begun(n)?'Continue':'Start';return `<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!C?'<span>Needs an account</span>':!C.S.user?`<button id="ch-${k}" data-act="acct" aria-label="Sign in to start: ${n}">Sign in to start</button>`:p.name===n&&!teamsNow().length?'<span>Open now</span>':`<button id="ch-${k}" data-act="chal" data-w="${k}" aria-label="${go}: ${n}">${go}</button>`}</div></div>`}).join('')}</div></div></section>`}
 function practice(p){return `<section id="practice"><div class="wrap"><div class="tool"><div><h2>Demonstration projects</h2><p>Worked examples that reach every phase, with a few steps left to finish. Your copy is saved only in this browser.</p></div></div>
   <div class="list">${PRACTICE.map(([k,n,f,t])=>`<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!TP&&p.sample&&p.name===n?'<span>Open now</span>':`<button id="pr-${k}" data-act="practise" data-w="${k}" aria-label="${practised(n)?'Continue':'Open'}: ${n}">${practised(n)?'Continue':'Open'}</button>`}</div></div>`).join('')}</div></div></section>`+challenges(p)}
@@ -494,7 +496,7 @@ function card(k,x,p){const t=T[k],g=t.tag?.(x);
 let prompt=0;
 function toolView(k,p,ph){
   const t=T[k],l=t.sort?[...p[k]].sort(t.sort):p[k];
-  if(k==='pugh')return pugh(p);
+  if(k==='pugh')return pugh(p);if(k==='n2r')return needsTable(p);
   const add=`<button id="add-${k}" class="go" data-act="add" data-k="${k}">Add ${/^[aeiou]/.test(t.one)?'an':'a'} ${t.one}</button>`;
   let body;
   if(t.board)body=`<div class="board">${t.board.map((g,i)=>`<div><h3>${g}</h3><div class="notes">${l.filter(x=>x.group===g).map(x=>note(k,x,ph.c,p)).join('')}</div><button id="add-${k}-${i}" data-act="add" data-k="${k}" data-g="${g}">Add a note</button></div>`).join('')}</div>`;
@@ -507,6 +509,15 @@ function toolView(k,p,ph){
   ${k==='ideas'?`<div class="prompt"><p>${e(pr[prompt%pr.length])}</p><button id="prompt" data-act="prompt">Another prompt</button></div>`:''}
   ${k==='builds'&&l.length?`<p style="margin-bottom:16px"><b>Spent so far: $${l.reduce((s,x)=>s+(+x.cost||0),0).toFixed(2)}</b></p>`:''}${body}`;
 }
+/* Needs beside their requirements, for the Define page and its Word document. The last group holds requirements with no need. */
+function pairs(p){
+  const no=p.reqs.map((r,i)=>['R'+(i+1),r]),g=p.needs.map((n,i)=>({no:'N'+(i+1),n,rs:no.filter(x=>x[1].needs.includes(n.id))}));
+  const left=no.filter(x=>!links(p.needs,x[1].needs).length);return left.length?[...g,{no:'',rs:left}]:g}
+function needsTable(p){
+  const g=pairs(p),none='<span class="gap">Not set</span>';
+  return `<div class="tool"><div><h2>${T.n2r.t}</h2><p>${T.n2r.d}</p></div></div>${!g.length?`<div class="empty"><h3>Start with a need</h3><p>Write needs first, then requirements that answer them.</p>${goBtn('needs','Write a need','go')}</div>`:`<div class="scroll"><table class="n2r"><thead><tr>${['Need','Requirement','Measured by','Target','Priority'].map(x=>`<th scope="col">${x}</th>`).join('')}<th scope="col"><span class="soft">Change</span></th></tr></thead>
+  ${g.map(({no,n,rs})=>`<tbody>${(rs.length?rs:[null]).map((x,i)=>`<tr>${i?'':`<th scope="rowgroup" rowspan="${rs.length||1}">${n?`<small>${no}</small><br>${e(sentence(n))}`:'<span class="gap">No need linked</span>'}</th>`}${x?`<td><small>${x[0]}</small><br>${e(x[1].name)}</td><td>${e(x[1].metric)||none}</td><td>${e(x[1].target)||none}</td><td>${e(x[1].priority)}</td><td><button id="nr-${no}-${x[0]}" class="text" data-act="edit" data-k="reqs" data-id="${e(x[1].id)}" aria-label="Edit requirement ${x[0]}">Edit</button></td>`:`<td colspan="4"><span class="gap">No requirement yet</span></td><td><button id="nr-${no}" data-act="add" data-k="reqs" data-n="${e(n.id)}" aria-label="Add a requirement for ${no}">Add one</button></td>`}</tr>`).join('')}</tbody>`).join('')}</table></div>
+  <p class="soft" style="margin-top:14px">A requirement that answers more than one need appears once under each, with the same number.</p>`}`}
 function pugh(p){
   const c=concepts(p),t=T.pugh,head=`<div class="tool"><div><h2>${t.t}</h2><p>${t.d}</p></div></div>`;
   if(c.length<2||!p.reqs.length)return head+`<div class="empty"><h3>You need two concepts and a requirement first</h3><p>You have ${plural(c.length,'concept')} and ${plural(p.reqs.length,'requirement')}. Edit an idea and set its stage to "Concept" to bring it here.</p>${goBtn('ideas','Open the idea wall','go')} ${goBtn('reqs','Open requirements')}</div>`;
@@ -538,7 +549,7 @@ const CITE={
 const REFS={
  overview:[['The six phases','nng'],['The first five phases, and going back between them','guide'],['Design thinking in business and engineering','brown']],
  empathize:[['The Empathize phase','guide'],['Interview notes: asking for stories and asking why','bootleg'],['Empathy map, developed by Dave Gray at XPLANE','game'],['Empathy map with Says, Thinks, Does and Feels','bootleg']],
- define:[['The Define phase','guide'],['Need statement: who needs what, and why','bootleg'],['“How might we” questions, traced to Min Basadur at Procter & Gamble','berger'],['Requirements with a measure and a target','ulrich'],['Must, Should and Could priorities (MoSCoW), by Dai Clegg','clegg']],
+ define:[['The Define phase','guide'],['Need statement: who needs what, and why','bootleg'],['“How might we” questions, traced to Min Basadur at Procter & Gamble','berger'],['Requirements with a measure and a target, each linked to a need','ulrich'],['Must, Should and Could priorities (MoSCoW), by Dai Clegg','clegg']],
  ideate:[['The Ideate phase','guide'],['Brainstorming, and holding back judgment','osborn'],['Idea prompts: seven of the ten follow SCAMPER, which builds on Osborn’s questions','eberle'],['Concept comparison, by Stuart Pugh','pugh81'],['More on the Pugh method','pugh91']],
  prototype:[['The Prototype phase, and one question for each prototype','guide'],['Matching a prototype to the question it answers','houde']],
  test:[['The Test phase, and returning to earlier phases','guide'],['Feedback grid','bootleg'],['Testing against measurable requirements','ulrich']],
@@ -551,7 +562,7 @@ function phase(h,p){
   const k=h.tools.includes(tabs[h.id])?tabs[h.id]:h.tools[0],i=PH.indexOf(h),nx=PH[i+1];
   return `<div class="head" style="--c:${h.c}"><div class="wrap"><div><h1>${h.t}</h1><p>${h.d}</p></div><div><h3 style="margin-bottom:8px">Before you move on</h3><ul class="checks">${h.ck.map(c=>`<li>${tick(c[2](p))}<span>${c[0]}</span></li>`).join('')}</ul></div></div></div>
   <section><div class="wrap"><div class="tabs">${h.tools.map(t=>`<button id="tab-${t}" data-act="tool" data-k="${t}" aria-pressed="${t===k}">${T[t].t}</button>`).join('')}<span class="push">${cbtn('phase',h.id,'Comment on this phase')}</span></div>${toolView(k,p,h)}</div></section>
-  ${refs(h.id)}<section class="noprint"><div class="wrap row steps">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
+  ${canSave?`<section id="download" class="noprint"><div class="wrap"><div class="tool" style="margin:0"><div><h2>Download this phase</h2><p>A Word document with everything recorded in ${h.t}, and the references below.</p></div><button id="word" data-act="word" data-h="${h.id}">Download ${h.t} (Word)</button></div></div></section>`:''}${refs(h.id)}<section class="noprint"><div class="wrap row steps">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
 }
 function gaps(p){const g=[];
   const add=(n,one,many)=>n&&g.push(n+' '+(n===1?one:many));
@@ -783,16 +794,81 @@ async function saveFile(filename,text,type){
   try{if(downloads)await downloads.save({filename,data:new Blob([text],{type})});
     else if(IOS&&navigator.standalone&&navigator.canShare){const f=new File([text],filename,{type});if(!navigator.canShare({files:[f]}))throw 0;await navigator.share({files:[f]}).catch(x=>{if(x.name!=='AbortError')throw x})}
     else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}}
-  catch{toast('The file was not saved. Try copying instead.')}}
+  catch{toast('The file was not saved. Please try again.')}}
 async function copy(text,html){
   try{if(html&&window.ClipboardItem&&navigator.clipboard.write){try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);return toast('Copied')}catch{}}
     await navigator.clipboard.writeText(text);toast('Copied')}
   catch{toast('Copying was blocked. Select the text and copy it by hand.')}}
 function toast(m,u){clearTimeout(tt);const t=$('toast');t.replaceChildren(m);if(u){const b=document.createElement('button');b.textContent='Undo';b.dataset.act='undo';t.append(b)}else t.append(' ');t.hidden=false;(dlg.open?dlg:document.body).append(t);tt=setTimeout(()=>t.hidden=true,6000)}
 
+/* ---------- Word documents, one per phase. A .docx file is a zip of XML parts, written here without a library. ---------- */
+const DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const wx=s=>e(String(s??'').replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g,''));
+const wr=(t,f='')=>`<w:r>${f?`<w:rPr>${f}</w:rPr>`:''}${wx(t).split('\n').map((s,i)=>`${i?'<w:br/>':''}<w:t xml:space="preserve">${s}</w:t>`).join('')}</w:r>`;
+const BOLD='<w:b/>',wp=(c,st)=>`<w:p>${st?`<w:pPr><w:pStyle w:val="${st}"/></w:pPr>`:''}${c}</w:p>`;
+const wt=(t,st)=>wp(wr(t),st),wl=(l,t,st)=>wp(wr(l+': ',BOLD)+wr(t),st);
+function zip(files){
+  const te=new TextEncoder(),out=[],dir=[];let at=0,size=0;
+  const crc=b=>{let c=-1;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xedb88320:0)}return~c>>>0};
+  const pack=(...v)=>{const b=new Uint8Array(v.reduce((s,x)=>s+x[1],0)),d=new DataView(b.buffer);let o=0;for(const[x,n]of v){n===4?d.setUint32(o,x,true):d.setUint16(o,x,true);o+=n}return b};
+  for(const[name,text]of files){const n=te.encode(name),b=te.encode(text),h=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc(b),4],[b.length,4],[b.length,4],[n.length,2],[0,2]];
+    out.push(pack([0x04034b50,4],...h),n,b);dir.push(pack([0x02014b50,4],[20,2],...h,[0,2],[0,2],[0,2],[0,4],[at,4]),n);at+=30+n.length+b.length}
+  for(const d of dir)size+=d.length;
+  const all=[...out,...dir,pack([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[at,4],[0,2])],r=new Uint8Array(all.reduce((s,x)=>s+x.length,0));let o=0;for(const x of all){r.set(x,o);o+=x.length}
+  return r}
+function phaseDoc(h,p){
+  const wide=!['empathize','prototype'].includes(h.id),W0=wide?13680:10080,none=wt('Nothing recorded yet.');
+  // Columns are [heading, share of the width]. A cell is text, or {x: ready-made paragraphs, m: 'restart' or 'continue' to merge down}.
+  const table=(cols,rows,fill=1)=>{
+    const sum=cols.reduce((s,c)=>s+c[1],0),w=cols.map(c=>Math.floor(c[1]/sum*W0)),shade=`<w:shd w:val="clear" w:color="auto" w:fill="${h.c.slice(1)}"/>`;
+    const cell=(c,i,head)=>{const o=c!==null&&typeof c==='object';return `<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${o&&c.m?`<w:vMerge w:val="${c.m}"/>`:''}${head?shade:''}</w:tcPr>${o?c.x||'<w:p/>':wp(wr(c,head?BOLD:''))}</w:tc>`};
+    return `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/><w:tblW w:w="${w.reduce((a,b)=>a+b)}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>${w.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${fill?`<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${cols.map((c,i)=>cell(c[0],i,1)).join('')}</w:tr>`:''}${rows.map(r=>{const s=r.map((c,i)=>cell(c,i)).join('');return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${r.keep?s.replace(/<w:p>/g,'<w:p><w:pPr><w:keepNext/></w:pPr>').replace(/<w:p\/>/g,'<w:p><w:pPr><w:keepNext/></w:pPr></w:p>'):s}</w:tr>`}).join('')}</w:tbl>`};
+  const part=(t,rows,cols,st='Heading1')=>wt(t,st)+(rows.length?table(cols,rows):none);
+  const grid=(k,l)=>{const q=T[k].board.map(g=>({x:wt(g,'Heading2')+(l.filter(x=>x.group===g).map(x=>wt(x.text,'ListBullet')).join('')||wt('Nothing recorded yet.'))}));return wt(T[k].t,'Heading1')+table([['',1],['',1]],[[q[0],q[1]],[q[2],q[3]]],0)};
+  const old=(a,b)=>a.date.localeCompare(b.date),nm=(l,id)=>find(l,id),usd=n=>'$'+n.toFixed(2);
+  const body={
+    empathize:()=>wt('Interviews','Heading1')+(p.interviews.map(i=>wt(i.who,'Heading2')+[['Setting',i.setting],['Quote',i.quote&&'“'+i.quote+'”'],['What we noticed',i.saw]].filter(x=>x[1]).map(x=>wl(...x)).join('')).join('')||none)+grid('empathy',p.empathy),
+    define:()=>part('Needs',p.needs.map((n,i)=>['N'+(i+1),sentence(n),n.hmw,links(p.interviews,n.evidence).map(x=>x.who).join('; ')||'None linked yet']),[['No.',.6],['Need',4],['How might we',3],['Evidence',3]])
+      +part('Needs to requirements',pairs(p).flatMap(({no,n,rs})=>{const first=[no,n?sentence(n):'No need linked'];
+        return rs.length?rs.map((x,i)=>Object.assign([...first.map(t=>rs.length<2?t:i?{m:'continue'}:{m:'restart',x:wt(t)}),x[0],x[1].name,x[1].metric||'Not set',x[1].target||'Not set',x[1].priority],{keep:i<rs.length-1})):[[...first,'','No requirement yet','','','']]}),[['Need no.',.8],['Need',3.6],['Req. no.',.8],['Requirement: the design must…',2.8],['Measured by',2.4],['Target',1.8],['Priority',1]],p.needs.length?'NewPage':'Heading1')
+      +(p.reqs.some(r=>links(p.needs,r.needs).length>1)?wt('A requirement that answers more than one need appears once under each, with the same number.','After'):''),
+    ideate(){const c=concepts(p),base=nm(c,p.datum)||c[0],ch=nm(p.ideas,p.chosen),sg=n=>n>0?'+'+n:n<0?'−'+-n:'0';
+      return part('Ideas',[...p.ideas].sort((a,b)=>(b.stage==='Concept')-(a.stage==='Concept')||b.votes.length-a.votes.length).map(i=>{const n=nm(p.needs,i.need);return[i.text,i.stage,n?sentence(n):'None linked',i.votes.length]}),[['Idea',4],['Stage',1],['Need it answers',4],['Votes',.7]])
+      +wt('Concept comparison','Heading1')+(c.length>1&&p.reqs.length?wt(`Each concept is scored better (+1), same (0) or worse (−1) than the baseline, “${base.text}”. Totals are weighted by priority: Must 3, Should 2, Could 1.`)
+        +table([['Requirement',2.4],['Weight',.8],...c.map(x=>[x.text+(x===base?' (baseline)':''),Math.max(1.2,7/c.length)])],[...p.reqs.map(r=>[r.name,W[r.priority],...c.map(x=>{const v=p.pugh[r.id+'|'+x.id];return x===base?'0':v===undefined?'Not scored':sg(v)})]),
+          [{x:wp(wr('Weighted total',BOLD))},'',...c.map(x=>({x:wp(wr(sg(x===base?0:score(p,x))+(x===base||p.reqs.every(r=>(r.id+'|'+x.id) in p.pugh)?'':' (not finished)'),BOLD))}))]]):wt('This needs at least two concepts and one requirement.'))
+      +wt('Chosen concept','Heading1')+(ch?wp(wr(ch.text,BOLD))+wt(p.why||'No reason recorded yet.'):wt('Not chosen yet.'))},
+    prototype:()=>part('Prototype plan',p.protos.map(x=>[x.name,x.fidelity,x.question,nm(p.ideas,x.idea)?.text||'None linked',x.learned||'Not written yet']),[['Prototype',1.6],['Type',1.3],['Question',2.2],['Concept',1.8],['What we learned',2.6]])
+      +part('Build log',[...p.builds].sort(old).map(x=>[nice(x.date)||'No date',nm(p.protos,x.proto)?.name||'None linked',x.what,x.cost===''?'':usd(+x.cost)]),[['Date',1.1],['Prototype',1.6],['Work done',4.4],['Cost',.9]])
+      +(p.builds.length?wl('Total cost',usd(p.builds.reduce((s,x)=>s+(+x.cost||0),0)),'After'):''),
+    test(){const un=p.reqs.filter(r=>!latest(p,r.id));
+      return part('Test results',[...p.tests].sort(old).map(t=>{const r=nm(p.reqs,t.req);return[nice(t.date)||'No date',r?.name||'Requirement deleted',r?.target||'',t.method,nm(p.protos,t.proto)?.name||'',t.result,t.verdict]}),[['Date',1.1],['Requirement',2],['Target',1.4],['Method',2.8],['Prototype',1.5],['Measured',1.7],['Result',.9]])
+      +(un.length?wl('Not tested yet',un.map(r=>r.name).join('; '),'After'):'')+grid('feedback',p.feedback)
+      +part('Going back',[...p.loops].sort(old).map(l=>[nice(l.date)||'No date',l.from+' back to '+l.to,l.learned,l.change]),[['Date',1.1],['Change of course',1.6],['What we learned',3.4],['What we changed',3.4]])},
+    implement:()=>part('Action plan',[...p.actions].sort(T.actions.sort).map(a=>[a.task,a.owner||'Nobody yet',nice(a.due)||'No date yet',a.status]),[['Task',5],['Owner',1.6],['Due',1.4],['Status',1]])
+      +part('Risks',[...p.risks].sort(T.risks.sort).map(r=>[r.failure,r.effect,r.cause,r.s,r.o,r.d,rpn(r),r.action||'None yet']),[['What could go wrong',2.2],['Effect on the user',2.2],['Likely cause',1.8],['Severity',.95],['Likelihood',1.1],['Detection',1.05],['Priority number',1],['Action',2.6]])
+      +(p.risks.length?wt('Severity, likelihood and detection are scored from 1 to 10. For detection, 10 means the problem is hidden. The priority number is the three multiplied together.','After'):'')
+  }[h.id]();
+  const urls=[],made=p.sample?'This is a demonstration project. Its people, quotes and results are made up.':h.id==='empathize'&&p.interviews.some(given)?'The interviews and empathy map notes supplied with this challenge are made up.':'';
+  const cites=REFS[h.id].map(([what,c])=>{const[t,u]=CITE[c];if(u)urls.push(u);
+    return wp(wr(what+'. ',BOLD)+t.split(/<\/?i>/).map((s,i)=>s&&wr(s,i%2?'<w:i/>':'')).join('')+(u?wr(' ')+`<w:hyperlink r:id="link${urls.length}">${wr(u,'<w:color w:val="0B57A4"/><w:u w:val="single"/>')}</w:hyperlink>`:''),'ListBullet')}).join('');
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',OD='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',PK='http://schemas.openxmlformats.org/package/2006/',WM='application/vnd.openxmlformats-officedocument.wordprocessingml.';
+  const st=(id,name,pp,rp,more='')=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${more}<w:qFormat/><w:pPr>${pp}</w:pPr><w:rPr>${rp}</w:rPr></w:style>`,sz=n=>`<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`,nx='<w:next w:val="Normal"/>';
+  return zip([
+    ['[Content_Types].xml',X+`<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${WM}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WM}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${WM}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="${WM}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ['_rels/.rels',X+`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OD}officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${PK}relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+    ['docProps/core.xml',X+`<cp:coreProperties xmlns:cp="${PK}metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${wx(p.name+': '+h.t)}</dc:title></cp:coreProperties>`],
+    ['word/_rels/document.xml.rels',X+`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OD}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OD}numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${OD}footer" Target="footer1.xml"/>${urls.map((u,i)=>`<Relationship Id="link${i+1}" Type="${OD}hyperlink" Target="${wx(u)}" TargetMode="External"/>`).join('')}</Relationships>`],
+    ['word/numbering.xml',X+`<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="260"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`],
+    ['word/footer1.xml',X+`<w:ftr ${NS}>${wp(wr(p.name+' | '+h.t+' | Page ')+'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>','Footer')}</w:ftr>`],
+    ['word/styles.xml',X+`<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${sz(22)}<w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
+${st('Title','Title','<w:spacing w:after="60"/>',BOLD+sz(44),nx)}${st('Heading1','heading 1','<w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/>',BOLD+sz(30),nx)}${st('Heading2','heading 2','<w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="1"/>',BOLD+sz(24),nx)}${st('NewPage','Heading 1 new page','<w:pageBreakBefore/>','',nx).replace('"Normal"/>','"Heading1"/>')}${st('After','After table','<w:spacing w:before="120"/>','')}${st('ListBullet','List Bullet','<w:numPr><w:numId w:val="1"/></w:numPr><w:spacing w:after="60"/>','')}${st('Footer','footer','<w:spacing w:after="0"/>','<w:color w:val="595959"/>'+sz(18))}
+<w:style w:type="table" w:styleId="Grid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>${sz(20)}</w:rPr><w:tblPr><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`],
+    ['word/document.xml',X+`<w:document ${NS}><w:body>${wt(p.name,'Title')}${wp(wr(h.t+' phase',BOLD+sz(26)))}${p.challenge?wl('Challenge',p.challenge):''}${wl('Team',p.team.join(', '))}${wl('Downloaded',nice(day()))}${made?wp(wr(made,'<w:i/>')):''}${body}${wt('References for the methods','Heading1')}${cites}${NOTE[h.id]?wt(NOTE[h.id]):''}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz ${wide?'w:w="15840" w:h="12240" w:orient="landscape"':'w:w="12240" w:h="15840"'}/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>`]])}
+
 /* ---------- Events ---------- */
 const ACT={
-  tool:d=>open(d.k),add:d=>openForm({k:d.k,g:d.g}),edit:d=>openForm({k:d.k,id:d.id}),close:()=>dlg.close(),
+  tool:d=>open(d.k),add:d=>openForm({k:d.k,g:d.g},d.n&&{needs:[d.n]}),edit:d=>openForm({k:d.k,id:d.id}),close:()=>dlg.close(),
   del(){const f=form;dlg.close();change(()=>{const p=cur();p[f.k]=p[f.k].filter(x=>x.id!==f.id)});toast('Deleted',1)},
   vote:d=>change(()=>{const x=find(cur().ideas,d.id),m=myKey();x.votes=x.votes.includes(m)?x.votes.filter(v=>v!==m):[...x.votes,m]}),
   choose:d=>change(()=>{const p=cur();p.chosen=p.chosen===d.id?'':d.id}),
@@ -812,6 +888,7 @@ const ACT={
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
   pcopy:()=>copy(JSON.stringify(cur())),pimport:()=>importText($('paste').value),
   copyr:()=>copy($('rep').innerText,report(cur())),
+  word(d){const p=cur(),h=PH.find(x=>x.id===d.h);saveFile(slug(p)+'-'+h.id+'.docx',phaseDoc(h,p),DOCX)},
   saver:()=>saveFile(slug(cur())+'-report.html',`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(cur().name)}</title><style>body{font:16px/1.5 sans-serif;max-width:800px;margin:40px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}</style></head><body>${report(cur())}</body></html>`,'text/html')
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)(ACT[b.dataset.act]||TEAM_ACT[b.dataset.act])?.(b.dataset,b)});

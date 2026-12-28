@@ -9,13 +9,13 @@ A web app that walks a design team through six phases: empathize, define, ideate
 | Phase | Tools |
 |---|---|
 | Empathize | Interview notes, empathy map |
-| Define | Needs, measurable requirements |
+| Define | Needs, measurable requirements, needs to requirements table |
 | Ideate | Idea wall with voting, weighted Pugh matrix |
 | Prototype | Prototype plan, build log |
 | Test | Test results, feedback grid, log of going back a phase |
 | Implement | Action plan, risk scoring (short FMEA) |
 
-The Trace page links each user quote to a need, a requirement and a test result. The Report page turns a team's entries into a draft report.
+The Trace page links each user quote to a need, a requirement and a test result. The Report page turns a team's entries into a draft report. Each phase page downloads as a Word document, built in the browser.
 
 ## Run it
 
