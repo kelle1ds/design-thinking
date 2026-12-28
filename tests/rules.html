@@ -79,6 +79,7 @@ try {
     await denied(`${who} cannot approve through the app`, u, `select set_instructor($1, true)`, [ben]);
     await denied(`${who} cannot see the site lists`, u, `select site_overview()`);
     await denied(`${who} cannot see the usage numbers`, u, `select site_usage()`);
+    await denied(`${who} cannot see the storage numbers`, u, `select site_storage()`);
     await denied(`${who} cannot add a role by hand`, u, `insert into site_roles (user_id, developer) values ($1, true) returning user_id`, [ben]);
   }
   await denied('A signed-out visitor cannot ask to be an instructor', null, `select ask_instructor()`);
@@ -127,6 +128,7 @@ try {
   await denied('An instructor cannot approve instructors', tess, `select set_instructor($1, true)`, [ben]);
   await denied('An instructor cannot see the site lists', tess, `select site_overview()`);
   await denied('An instructor cannot see the usage numbers', tess, `select site_usage()`);
+  await denied('An instructor cannot see the storage numbers', tess, `select site_storage()`);
   await denied('An instructor cannot choose a team’s leader', tess, `select make_leader($1, $2)`, [team, ben]);
   await denied('A member cannot make themselves leader', ben, `select make_leader($1, $2)`, [team, ben]);
   await denied('A signed-out visitor cannot choose a leader', null, `select make_leader($1, $2)`, [team, ben]);
@@ -226,6 +228,23 @@ try {
     log('A time zone moves the weeks, and a made-up one is ignored', (await use('America/New_York')).weeks.length === 8 && (await use('Nowhere/Land')).weeks[0].week === now.weeks[0].week);
     const row = (await q(dee, `select site_overview() o`))[0].o.teams.find(t => t.name === 'Alpha'); log('The team list shows projects and last activity', row.projects >= 2 && Date.parse(row.last) > 0, JSON.stringify(row));
     await pg.query(`delete from projects where id = any($1)`, [[P1, P2, P3]]); }
+
+  // Storage numbers
+  { const room = async () => (await q(dee, `select site_storage() s`))[0].s, none = await room();
+    log('With no images, storage reports zero', none.images === 0 && none.bytes === 0 && none.largest.length === 0 && none.left_files === 0 && none.max_images === 3000, JSON.stringify(none));
+    log('The database size covers the whole server', none.database > 1e6 && none.database === Number((await pg.query(`select sum(pg_database_size(oid)) n from pg_database`)).rows[0].n), none.database);
+    const ps = (await pg.query(`insert into projects (team_id, name, deleted) select (select id from teams where name = 'Alpha'), 'Secret ' || n, n = 2 from generate_series(1, 7) n returning id`)).rows.map(x => x.id);
+    const file = (folder, size, bucket = 'sketches') => pg.query(`insert into storage.objects (bucket_id, name, metadata) values ($1, $2 || '/' || gen_random_uuid() || '.jpg', $3::jsonb)`, [bucket, folder, size === null ? null : JSON.stringify({ size, mimetype: 'image/jpeg' })]);
+    await file(ps[0], 100); await file(ps[0], 250); await file(ps[1], 900); for (const p of ps.slice(2)) await file(p, 10);
+    await file('99999999-2222-4333-8444-555555555555', 40); await file(ps[0], null);
+    await pg.query(`insert into storage.buckets (id, name) values ('other', 'other')`); await file('x', 5000, 'other');
+    const s = await room();
+    log('Storage adds up every file, in any store', s.bytes === 100 + 250 + 900 + 50 + 40 + 5000 && s.images === 10, JSON.stringify(s));
+    log('The five largest projects come first, by size', s.largest.length === 5 && s.largest[0].bytes === 900 && s.largest[0].deleted && s.largest[1].bytes === 350 && s.largest[1].files === 3 && !s.largest[1].deleted, JSON.stringify(s.largest));
+    log('They are listed by team, never by project', s.largest.every(x => x.who === 'Alpha' && !x.solo) && !/Secret/.test(JSON.stringify(s)) && !ps.some(p => JSON.stringify(s).includes(p)));
+    log('Images without a project are counted apart', s.left_files === 1 && s.left_bytes === 40);
+    await denied('A signed-out visitor still sees none of it', null, `select site_storage()`);
+    await pg.query(`delete from storage.objects`); await pg.query(`delete from storage.buckets where id = 'other'`); await pg.query(`delete from projects where id = any($1)`, [ps]); }
 
   // Information added to a challenge
   { const P0 = (await q(ann, `insert into projects (team_id, name) values ((select id from teams where name = 'Alpha'), 'Info') returning id`))[0].id, put = `insert into entries (project_id, kind, id, data) values ($1, $2, $3, jsonb_build_object('title', 'Brief', 'text', repeat('x', $4::int)))`;

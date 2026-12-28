@@ -17,7 +17,7 @@ export async function makeDb() {
     create publication supabase_realtime;
     create schema storage; grant usage on schema storage to anon, authenticated;
     create table storage.buckets (id text primary key, name text unique, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
-    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid default auth.uid(), created_at timestamptz default now(), unique (bucket_id, name));
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid default auth.uid(), metadata jsonb, created_at timestamptz default now(), unique (bucket_id, name));
     alter table storage.objects enable row level security; alter table storage.buckets enable row level security;
     grant all on storage.objects, storage.buckets to anon, authenticated;`);
   const file = async f => (await fetch('../supabase/' + f, { cache: 'no-store' })).text();
@@ -39,6 +39,7 @@ export async function makeDb() {
   await pg.exec(await file('006_challenge_info.sql'));
   await pg.exec(await file('007_usage.sql'));
   await pg.exec(await file('008_account_details.sql'));
+  await pg.exec(await file('009_storage.sql'));
   // Run one statement as a signed-in user (or as anon when uid is null).
   const as = (uid, sql, params = []) => pg.transaction(async tx => {
     await tx.query(`select set_config('request.uid', $1, true)`, [uid || '']);
