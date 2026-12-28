@@ -34,6 +34,7 @@ try {
   window.A = A; window.B = B;
 
   log('The page credits its author', A.q('footer.credit').innerText.includes('Created by David Kelley') && A.q('footer.credit').offsetHeight > 20);
+  log('And links to its license', A.q('footer.credit a[rel=license]').href === 'https://creativecommons.org/licenses/by/4.0/');
   await check('Without signing in, the sample still opens', () => A.text().includes('Easier jar opening') && A.q('#acct').textContent === 'Sign in');
   await A.click('#projects'); await A.click('#ps-lamp'); await check('The desk lamp demonstration project opens', () => A.text().includes('A desk lamp worth keeping') && A.q('#me').value === 'Noor', () => A.text());
   await A.go('ideate'); await A.click('#tab-pugh'); log('Its concept comparison adds up', [...A.qa('.pugh tfoot tr:first-child td')].map(x => x.textContent).join() === '0,−1,+9,+5' && A.q('.pugh tfoot .go')?.dataset.id === 'c2', A.qa('.pugh tfoot tr:first-child td').map(x => x.textContent).join());
