@@ -200,6 +200,11 @@ try {
     await works('Then there is room again', ann, put, [path]);
     await pg.query(`delete from storage.objects`); await pg.query(`delete from projects where id = $1`, [P0]); }
 
+  await works('People can fill in their own details', ben, `update profiles set title = 'Student', org = 'Test State' where id = $1 returning id`, [ben]);
+  await denied('Nobody can change someone else’s details', ben, `update profiles set org = 'x' where id = $1 returning id`, [ann]);
+  await denied('Details have a length limit', ben, `update profiles set org = repeat('x', 81) where id = $1`, [ben]);
+  log('Teammates see details, and outsiders do not', (await q(ann, `select org from profiles where id = $1`, [ben]))[0]?.org === 'Test State' && !(await q(eve, `select org from profiles where id = $1`, [ben])).length);
+
   // Usage numbers: compare before and after adding work with known dates
   { const use = async z => (await q(dee, z ? `select site_usage($1) u` : `select site_usage() u`, z ? [z] : []))[0].u, was = await use();
     const [P1, P2, P3] = (await pg.query(`insert into projects (team_id, name, created_by, created_at, deleted) select (select id from teams where name = 'Alpha'), 'Secret ' || n, $1, date_trunc('week', now()) - interval '3 days', n = 3 from generate_series(1, 3) n returning id`, [ann])).rows.map(x => x.id);

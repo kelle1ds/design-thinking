@@ -38,6 +38,7 @@ export async function makeDb() {
   await pg.exec(await file('005_images.sql'));
   await pg.exec(await file('006_challenge_info.sql'));
   await pg.exec(await file('007_usage.sql'));
+  await pg.exec(await file('008_account_details.sql'));
   // Run one statement as a signed-in user (or as anon when uid is null).
   const as = (uid, sql, params = []) => pg.transaction(async tx => {
     await tx.query(`select set_config('request.uid', $1, true)`, [uid || '']);
