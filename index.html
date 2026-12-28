@@ -56,7 +56,7 @@ nav .wrap{display:flex;gap:2px;scrollbar-width:none}
 nav a{flex:none;padding:12px 11px;color:var(--ink);text-decoration:none;font-weight:600;border-bottom:4px solid transparent}
 @media(hover:hover){nav a:hover{background:var(--panel)}}
 nav a[aria-current]{border-color:var(--pink)}
-#warn{background:#ffe14d;color:var(--note);padding-block:10px}
+#warn,#room{background:#ffe14d;color:var(--note);padding-block:10px}#room a{color:inherit;font-weight:600}
 
 .hero{background:var(--wall);color:#fff;padding-block:clamp(26px,4vw,48px)}
 .hero p{margin-top:12px;font-size:17px}
@@ -175,6 +175,7 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 #toast button{background:none;border-color:var(--bg);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .credit{border-top:1px solid var(--line);padding:18px 0 max(24px,env(safe-area-inset-bottom));font-size:14px;color:var(--soft)}.credit b{color:var(--ink)}
+.gauge{margin:14px 0 18px;max-width:640px}.gauge>div{height:14px;border:1.5px solid var(--soft);border-radius:8px;overflow:hidden;margin:6px 0}.gauge i{display:block;height:100%;background:var(--link)}.gauge i.high{background:#c77700}.gauge i.full{background:var(--pink)}
 @media print{header,nav,.noprint{display:none!important}}
 </style>
 </head>
@@ -191,6 +192,7 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
   </div>
   <nav aria-label="Phases"><div class="wrap scroll" id="nav"></div></nav>
   <div id="warn" hidden><div class="wrap">This browser is not saving your work. Use Projects, then Back up, before you close the page.</div></div>
+  <div id="room" class="noprint" role="status" hidden><div class="wrap"></div></div>
 </header>
 <main id="main" tabindex="-1"></main>
 <footer class="credit noprint"><div class="wrap"><p>Created by <b>David Kelley</b>, School of Engineering and Technology, Central Michigan University. This app is licensed under a <a rel="license" href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 International License (CC BY 4.0)</a>. The license does not cover the projects people create with it.</p></div></footer>
@@ -526,8 +528,26 @@ function talk(k,id){
 let adm=null;
 async function loadAdmin(){
   const mine=adm={data:adm?.data,use:adm?.use,err:''};
-  try{const[d,u]=await Promise.all([C.overview(),C.usage().catch(()=>null)]);if(adm===mine){mine.data=d;mine.use=u}}catch(x){mine.err=C.friendly(x)}
+  try{const[d,u,s]=await Promise.all([C.overview(),C.usage().catch(()=>null),C.storage().catch(()=>null)]);if(adm===mine){mine.data=d;mine.use=u;room=s}}catch(x){mine.err=C.friendly(x)}
   if(adm===mine&&route()==='admin')draw()}
+// How full the free plan is. Only the developer is told. Sizes are in millions of bytes, as Supabase counts them.
+// The 1 GB for files is shared by both apps in the Supabase account, so each watches its own half.
+let room=null;
+const mb=n=>{n/=1e6;return (n&&n<10?n.toFixed(1):Math.round(n).toLocaleString())+' MB'};
+const gauges=s=>[['The database','Text, tables and accounts',+s.database,500e6,mb],['Image storage','This app’s half of the 1 GB it shares with Product Design Studio',+s.bytes,500e6,mb],['The number of images','The app accepts no more than this',+s.images,+s.max_images,n=>n.toLocaleString()]]
+  .map(([t,d,used,max,f])=>({t,d,pct:used/max*100,of:f(used)+' of '+f(max)}));
+const pc=n=>n>0&&n<1?'under 1%':Math.floor(n)+'%';
+function roomText(){
+  const l=room&&C?.S.role.developer?gauges(room).filter(g=>g.pct>=75):[],x=$('room');x.hidden=!l.length;
+  if(l.length)x.firstElementChild.innerHTML=`${l.map(g=>`${g.t}: ${pc(g.pct)} of the limit used.`).join(' ')} ${route()==='admin'?'See Storage below.':'<a href="#admin">Open Site admin</a>'}`}
+async function loadRoom(){const u=C.S.user?.id;if(!C.S.role.developer)return;try{const s=await C.storage();if(C.S.user?.id===u){room=s;roomText()}}catch{}}
+function roomHtml(s,rows){
+  if(!s)return '<p class="gap">The storage numbers could not be loaded. Press Refresh to try again.</p>';
+  return `<p class="soft">If a limit is reached, people may not be able to save. You will see a warning at the top of the page from 75%.</p>
+  ${gauges(s).map(g=>`<div class="gauge"><b>${g.t}</b>: ${g.of} (${pc(g.pct)})${g.pct>=90?' <span class="gap">Nearly full</span>':g.pct>=75?' <span class="gap">Getting full</span>':''}<div aria-hidden="true"><i class="${g.pct>=90?'full':g.pct>=75?'high':''}" style="width:${Math.min(100,g.pct)}%"></i></div><small class="soft">${g.d}</small></div>`).join('')}
+  ${s.largest.length?`<h3 style="margin:22px 0 4px">Projects using the most image space</h3><p class="soft">Project names are not shown.</p>${rows(['Whose project','Images','Size'],s.largest.map(x=>`<tr><th scope="row">${e(x.who||'No name')}${x.solo?' <small>(working alone)</small>':''}${x.deleted?' <small>(project deleted by its team)</small>':''}</th><td>${+x.files}</td><td style="white-space:nowrap">${mb(+x.bytes)}</td></tr>`))}`:'<p>No images have been added yet.</p>'}
+  ${+s.left_files?`<p style="margin-top:12px">${plural(+s.left_files,'image')} (${mb(+s.left_bytes)}) left behind by deleted accounts. SETUP.md explains how to remove them.</p>`:''}
+  <p style="margin-top:12px">Data sent and people connected at once are shown only on <a href="https://supabase.com/dashboard/org/_/usage" target="_blank" rel="noopener noreferrer">Supabase’s Usage page</a>.</p>`}
 // Counts and dates only. What teams wrote is never sent to this page.
 function usageHtml(u,rows){
   if(!u)return '<p class="gap">The usage numbers could not be loaded. Press Refresh to try again.</p>';
@@ -543,6 +563,7 @@ function adminView(){
   ${adm.err?`<p class="gap" role="alert">${e(adm.err)}</p>`:''}${!d?(adm.err?'':'<p>Loading…</p>'):`
   <h2 style="margin:10px 0">Instructor requests</h2>${asks.length?`<div class="list">${asks.map(a=>`<div class="card"><h3>${e(a.name)}</h3><p>${mail(a)}</p><p class="soft">Anyone can type any name. Approve only an address you recognize.</p><div class="row"><button class="go" data-act="iset" data-id="${e(a.id)}" data-v="1">Approve</button><button data-act="iset" data-id="${e(a.id)}">Decline</button></div></div>`).join('')}</div>`:'<p>Nobody is waiting.</p>'}
   <h2 id="usage" style="margin:34px 0 10px">Usage</h2>${usageHtml(adm.use,rows)}
+  <h2 id="storage" style="margin:34px 0 10px">Storage</h2>${roomHtml(room,rows)}
   <h2 style="margin:34px 0 10px">Accounts (${d.accounts.length})</h2>${rows(['Name','Email','Role','Joined','Instructor access'],d.accounts.map(a=>`<tr><th scope="row">${e(a.name)}${a.title||a.org?`<br><small>${e([a.title,a.org].filter(Boolean).join(', '))}</small>`:''}</th><td>${mail(a)}</td><td>${[a.developer&&'Developer',a.instructor&&'Instructor',+a.leads&&'Team leader',+a.teams>+a.leads&&'Member'].filter(Boolean).join(', ')||'No team yet'}</td><td>${nice(day2(Date.parse(a.created)))}</td><td>${a.instructor?`<button class="text" data-act="iset" data-id="${e(a.id)}" data-sure="Remove? Their classes will pause.">Remove</button>`:`<button class="text" data-act="iset" data-id="${e(a.id)}" data-v="1" data-sure="Make them an instructor?">Make instructor</button>`}</td></tr>`))}
   <h2 style="margin:34px 0 10px">Classes (${d.classes.length})</h2>${d.classes.length?rows(['Class','Instructor','Teams','Status'],d.classes.map(k=>`<tr><th scope="row">${e(k.name)}</th><td>${e(k.instructor)}</td><td>${k.teams}</td><td>${k.active?'Active':'Paused'}</td></tr>`)):'<p>No classes yet.</p>'}
   <h2 style="margin:34px 0 10px">Teams (${d.teams.length})</h2>${d.teams.length?rows(['Team','Team leader','People','Class','Projects','Last active'],d.teams.map(t=>`<tr><th scope="row">${e(t.name)}</th><td>${e(t.leader)||'Nobody'}</td><td>${t.members}</td><td>${e(t.class)||'None'}</td><td>${+t.projects||0}</td><td>${t.last?nice(day2(Date.parse(t.last))):'No cards yet'}</td></tr>`)):'<p>No teams yet.</p>'}`}</div></section>`}
@@ -699,7 +720,7 @@ function reportView(p){
 }
 function draw(){
   const p=cur(),r=route(),f=document.activeElement?.id;if(!TP)db.cur=p.id;later=false;
-  $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();
+  $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();roomText();
   const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':'Projects: '+p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
@@ -811,7 +832,7 @@ function account(fresh) {
   show(`<div class="stackd"><h2 id="dt">Your account</h2><p class="soft">On a shared computer, sign out when you finish.</p>
   <form id="details">${box('name', 'Your name', C.S.name, 'maxlength="60" required autocomplete="name"')}${box('title', 'Major or job title <small>Optional</small>', d.title, 'maxlength="80" autocomplete="organization-title"')}${box('org', 'School or company <small>Optional</small>', d.org, 'maxlength="80" autocomplete="organization"')}<p class="soft">Your teammates, your instructor and the person who runs this site can see these.</p><div class="row"><button class="go">Save details</button></div></form>
   <h3>Signing in</h3><p>Your email is <b style="overflow-wrap:anywhere">${e(C.S.user.email)}</b>. Teammates can’t see it.</p><div class="row"><button id="chm" data-act="chmail">Change email</button><button data-act="chpw">Change password</button></div>
-  ${r.developer || r.instructor ? `<p>Your role: <b>${[r.developer && 'Developer', r.instructor && 'Instructor'].filter(Boolean).join(' and ')}</b></p>` : ''}${r.developer ? `<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${waiting ? `, ${plural(waiting, 'request')} waiting` : ''}</button></div><p class="soft">Usage, accounts, classes and teams. Only you can open it.</p></div>` : ''}${err}<div class="row"><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`) }
+  ${r.developer || r.instructor ? `<p>Your role: <b>${[r.developer && 'Developer', r.instructor && 'Instructor'].filter(Boolean).join(' and ')}</b></p>` : ''}${r.developer ? `<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${waiting ? `, ${plural(waiting, 'request')} waiting` : ''}</button></div><p class="soft">Usage, storage, accounts, classes and teams. Only you can open it.</p></div>` : ''}${err}<div class="row"><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`) }
 const onlineRow=(p,i,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`;
 function mineHtml(){const s=C.S.space,l=s?s.projects.filter(p=>!p.deleted):[];
   return `<div class="team" id="mine"><div class="row"><h3>Your online projects</h3><button id="ms" class="text push" data-act="mset">Settings</button></div><p class="soft">Saved in your account, so you can sign in on any computer and carry on. ${s?.instructor?e(s.instructor)+' can read them and comment.':'Only you can see them.'}</p>${l.length?`<div>${l.map((p,j)=>onlineRow(p,'m',j)).join('')}</div>`:''}<div class="row"><button id="mnew" class="go" data-act="mnew">Start an online project</button></div></div>`}
@@ -962,8 +983,8 @@ async function connect(){
     gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project was deleted, or is no longer shared with you.')},
     recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
     async session(){
-      if(!C.S.user){TP=null;cls=null;adm=null;tundo=[];clash=[];return draw()}
-      let last='';try{last=localStorage.getItem('design-thinking-last')}catch{}
+      if(!C.S.user){TP=null;cls=null;adm=null;room=null;tundo=[];clash=[];return draw()}
+      loadRoom();let last='';try{last=localStorage.getItem('design-thinking-last')}catch{}
       const has=C.S.every.some(t=>t.projects.some(p=>p.id===last&&!p.deleted));
       if(has)await openTeam(last,true).catch(x=>toast(C.friendly(x)));else{draw();if(!['class','admin'].includes(route())&&(!dlg.open||!$('newpw')))projects()}}});
   draw();

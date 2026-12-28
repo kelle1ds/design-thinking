@@ -63,6 +63,7 @@ Each phase in the app lists the sources for its methods. The list is `CITE` and 
 - `supabase/006_challenge_info.sql`: lets teams add information to their challenge
 - `supabase/007_usage.sql`: counts for the Usage section on the Site admin page
 - `supabase/008_account_details.sql`: optional details in each account
+- `supabase/009_storage.sql`: sizes for the Storage section on the Site admin page
 - `tests/`: browser tests
 
 ## Planned next

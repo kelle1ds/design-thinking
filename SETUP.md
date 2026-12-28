@@ -13,6 +13,7 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 7. Then [supabase/006_challenge_info.sql](supabase/006_challenge_info.sql), which lets teams add information to their challenge.
 8. Then [supabase/007_usage.sql](supabase/007_usage.sql), which adds the counts for the Usage section on the Site admin page.
 9. Then [supabase/008_account_details.sql](supabase/008_account_details.sql), which adds optional details to each account.
+10. Then [supabase/009_storage.sql](supabase/009_storage.sql), which measures how full the free plan is, for the Storage section on the Site admin page.
 
 If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 
@@ -44,7 +45,7 @@ The developer approves instructors. There is one, and only someone with access t
 
 1. Create an account on the site, open the link in the confirmation email, and sign in.
 2. In Supabase's **SQL Editor**, run this with your own address: `select private.make_developer('you@example.com');`
-3. Reload the site. **Site admin** is now at the top of the project menu.
+3. Reload the site. **Site admin** is now in your account window.
 
 Running it again with another address moves the role to that person. Do not save your address in this repository.
 
