@@ -174,6 +174,7 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 .class{min-width:980px}.class th:first-child{min-width:170px}.class .dots{min-width:52px;margin:6px 0 2px}.class .dots u{border-color:var(--ink)}.class .dots u.on{background:var(--ink)}
 #toast button{background:none;border-color:var(--bg);color:var(--bg)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.credit{border-top:1px solid var(--line);padding:18px 0 max(24px,env(safe-area-inset-bottom));font-size:14px;color:var(--soft)}.credit b{color:var(--ink)}
 @media print{header,nav,.noprint{display:none!important}}
 </style>
 </head>
@@ -192,6 +193,7 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
   <div id="warn" hidden><div class="wrap">This browser is not saving your work. Use Projects, then Back up, before you close the page.</div></div>
 </header>
 <main id="main" tabindex="-1"></main>
+<footer class="credit noprint"><div class="wrap"><p>Created by <b>David Kelley</b>, School of Engineering and Technology, Central Michigan University.</p></div></footer>
 <dialog id="dlg" aria-labelledby="dt"></dialog>
 <div id="toast" role="status" hidden></div>
 
