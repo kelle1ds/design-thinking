@@ -38,7 +38,7 @@ An instructor can create a class. Teams that enter its code let the instructor r
 | Team leader | Whoever creates the team, until they hand it over | Manage members and codes, join a class |
 | Member | Anyone who joins with the team's code | Edit the team's projects, comment |
 
-Four design challenges are included: medication reminders, food pantry sorting, moving loads up stairs and a lunch box. Only the challenge and the Empathize page are filled in, with made-up interviews. Teams complete the rest.
+Four design challenges are included: medication reminders, food pantry sorting, moving loads up stairs and a lunch box. Only the challenge and the Empathize page are filled in, with made-up interviews. Teams complete the rest. Anyone can read the overviews; starting one needs an account.
 
 Three demonstration projects are included as worked examples: a jar opener, a desk lamp (industrial design) and a scissor jack (mechanical engineering). Their people, quotes and test results are made up. They are for learning the process, not designs to build.
 
