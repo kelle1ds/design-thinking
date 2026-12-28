@@ -29,6 +29,7 @@ export async function makeDb() {
   const kept = (await pg.query(`select rev::int, updated_at = created_at as same, data->>'text' as text from public.entries`)).rows[0];
   const upgradeOk = kept.rev === 1 && kept.same && kept.text === 'Old card' && !oldClass.active && !oldClass.instructor && oldClass.asked;
   await pg.exec(`delete from public.teams; delete from auth.users;`);
+  await pg.exec(await file('004_personal.sql'));
   // Run one statement as a signed-in user (or as anon when uid is null).
   const as = (uid, sql, params = []) => pg.transaction(async tx => {
     await tx.query(`select set_config('request.uid', $1, true)`, [uid || '']);
