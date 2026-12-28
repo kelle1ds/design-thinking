@@ -14,7 +14,12 @@ export async function makeDb() {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     alter default privileges in schema public grant execute on functions to anon, authenticated;
     grant usage on schema public to anon, authenticated;
-    create publication supabase_realtime;`);
+    create publication supabase_realtime;
+    create schema storage; grant usage on schema storage to anon, authenticated;
+    create table storage.buckets (id text primary key, name text unique, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid default auth.uid(), created_at timestamptz default now(), unique (bucket_id, name));
+    alter table storage.objects enable row level security; alter table storage.buckets enable row level security;
+    grant all on storage.objects, storage.buckets to anon, authenticated;`);
   const file = async f => (await fetch('../supabase/' + f, { cache: 'no-store' })).text();
   await pg.exec(await file('schema.sql'));
   // A card made before the upgrade, to prove the second file keeps existing work.
@@ -30,6 +35,7 @@ export async function makeDb() {
   const upgradeOk = kept.rev === 1 && kept.same && kept.text === 'Old card' && !oldClass.active && !oldClass.instructor && oldClass.asked;
   await pg.exec(`delete from public.teams; delete from auth.users;`);
   await pg.exec(await file('004_personal.sql'));
+  await pg.exec(await file('005_images.sql'));
   // Run one statement as a signed-in user (or as anon when uid is null).
   const as = (uid, sql, params = []) => pg.transaction(async tx => {
     await tx.query(`select set_config('request.uid', $1, true)`, [uid || '']);

@@ -64,7 +64,7 @@ try {
   // Word documents
   { const W = A.w, files = [], parts = async b => { const u = new Uint8Array(await b.arrayBuffer()), d = new DataView(u.buffer), o = {}; for (let i = 0; d.getUint32(i, true) === 0x04034b50;) { const n = d.getUint32(i + 18, true), m = d.getUint16(i + 26, true); o[new TextDecoder().decode(u.slice(i + 30, i + 30 + m))] = new TextDecoder().decode(u.slice(i + 30 + m, i + 30 + m + n)); i += 30 + m + n; } return o; };
     const words = x => [...new DOMParser().parseFromString(x, 'text/xml').getElementsByTagName('w:p')].map(q => [...q.getElementsByTagName('w:t')].map(t => t.textContent).join('')).join('\n');
-    let blob; W.URL.createObjectURL = b => { blob = b; return '#'; }; W.HTMLAnchorElement.prototype.click = function () { files.push([this.download, blob]); };
+    let blob; const realUrl = W.URL.createObjectURL; W.URL.createObjectURL = b => { blob = b; return '#'; }; W.HTMLAnchorElement.prototype.click = function () { files.push([this.download, blob]); };
     if (A.dlg()) await A.click(() => A.btn('Close'));
     const has = { empathize: ['I can hold it or I can twist it', 'Empathy map', 'Frustrated before cooking'], define: ['Needs to requirements', '20 N or less', 'R5'], ideate: ['Weighted total', 'Ratcheting cap', 'Chosen concept'], prototype: ['Build log', 'Total cost'], test: ['Test results', 'Wished', 'Going back'], implement: ['Action plan', 'Priority number'] };
     for (const h in has) { await A.go(h); log('On ' + h + ', the download is just above the references', A.q('#download')?.nextElementSibling === A.q('#refs') && A.qa('#word').length === 1); await A.click('#word'); const [name, b] = files.at(-1), z = await parts(b), t = words(z['word/document.xml']), bad = Object.entries(z).filter(([, x]) => new DOMParser().parseFromString(x, 'text/xml').querySelector('parsererror'));
@@ -73,7 +73,7 @@ try {
     await A.click('#nr-N3'); log('A missing requirement can be added from the table, already linked', A.q('#f-needs-2').checked && !A.q('#f-needs-0').checked); A.fill('#f-name', 'Close <fully> & "safely"\u0007'); await A.submit('#form');
     log('It then appears in the table', A.qa('.n2r tbody')[2].innerText.includes('R6') && A.qa('.n2r tbody')[2].innerText.includes('Not set'), A.q('.n2r').innerText);
     await A.click('#word'); { const z = await parts(files.at(-1)[1]); log('Symbols people type do not break the document', words(z['word/document.xml']).includes('Close <fully> & "safely"'), z['word/document.xml'].slice(-300)); }
-    await A.click('#undo'); await A.click('#tab-needs'); await A.go('overview'); await A.click('#projects'); }
+    await A.click('#undo'); await A.click('#tab-needs'); W.URL.createObjectURL = realUrl; await A.go('overview'); await A.click('#projects'); }
   // Signed in, but not in a team yet
   const bars = u => u.qa('.phase i').map(x => x.textContent.trim()[0]).join('');
   for (const k of ['meds', 'pantry', 'stairs', 'helmet', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
@@ -84,12 +84,12 @@ try {
   // The helmet challenge brings interview questions and safety rules
   { const other = () => !A.q('#kit'); await A.go('empathize'); const plain = other(); await A.go('define'); log('Other challenges have no helmet material', plain && other() && !A.q('#refs').innerText.includes('helmet'));
     await A.go('overview'); await A.click('#ch-helmet'); await until(() => A.text().includes('A bike helmet people want to wear') && A.text().includes('Saved in your account'));
-    let blob; A.w.URL.createObjectURL = b => { blob = b; return '#'; }; A.w.HTMLAnchorElement.prototype.click = function () { }; const raw = async () => new TextDecoder().decode(await blob.arrayBuffer());
+    let blob; const realUrl = A.w.URL.createObjectURL; A.w.URL.createObjectURL = b => { blob = b; return '#'; }; A.w.HTMLAnchorElement.prototype.click = function () { }; const raw = async () => new TextDecoder().decode(await blob.arrayBuffer());
     await A.go('empathize'); log('The helmet challenge has interview questions', A.q('#kit h2')?.textContent === 'Interview questions' && A.qa('#kit .ask li').length === 27 && A.q('#download').nextElementSibling === A.q('#refs'), A.qa('#kit .ask li').length + '');
     await A.click('#word'); { const x = await raw(); log('They are in the Word download', x.includes('Walk me through the few minutes before you left') && x.includes('Before you start')); }
     await A.go('define'); log('It lists the safety rules and their sources', A.qa('#kit tbody tr').length === 10 && ['300 g', '105°', '30 mm', 'EN 1078', 'AS/NZS 2063'].every(s => A.q('#kit').innerText.includes(s)) && A.q('#refs').innerText.includes('16 C.F.R.'), A.q('#kit')?.innerText);
     await A.click('#word'); { const x = await raw(), d = x.slice(x.indexOf('<w:document'), x.indexOf('</w:document>') + 13); log('So does the Word download', d.includes('Safety rules this helmet must meet') && d.includes('No more than 300 g') && d.includes('16 C.F.R.') && !new DOMParser().parseFromString(d, 'text/xml').querySelector('parsererror')); }
-    for (const r of ['ideate', 'prototype', 'test', 'implement']) await A.go(r); await A.go('overview'); await A.click('#ch-lunch'); await until(() => A.text().includes('A lunch box worth carrying') && !A.q('#ch-lunch')); await A.go('define'); }
+    A.w.URL.createObjectURL = realUrl; for (const r of ['ideate', 'prototype', 'test', 'implement']) await A.go(r); await A.go('overview'); await A.click('#ch-lunch'); await until(() => A.text().includes('A lunch box worth carrying') && !A.q('#ch-lunch')); await A.go('define'); }
   // The same person on a lab computer
   { const L = await launch(); await until(() => !L.q('#acct').hidden); await L.click('#acct'); L.fill('#a-email', 'ann@example.com'); L.fill('#a-pw', 'test-only-pass'); await L.submit('#signin');
     await check('On a second computer, the project menu lists her online projects', () => L.q('#mine')?.innerText.includes('A lunch box worth carrying'), () => L.dlg());
@@ -135,6 +135,39 @@ try {
   await A.click(() => vb(A)); await B.click(() => vb(B));
   await check('Two votes at the same moment both count', () => vb(A).textContent === '2 votes' && vb(B).textContent === '2 votes', () => vb(A).textContent + ' / ' + vb(B).textContent);
   await B.click(() => vb(B)); await check('Taking a vote back reaches Ann', () => vb(A).textContent === '1 vote');
+
+  // Images on an idea
+  const photo = (w = 3000, h = 2000, color = '#c33') => new Promise(r => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.strokeStyle = color; x.lineWidth = w / 60; x.strokeRect(w / 8, h / 8, w * .75, h * .75); for (let i = 0; i < 4000; i++) { x.fillStyle = `hsl(${i * 37 % 360} 60% 60%)`; x.fillRect(Math.random() * w, Math.random() * h, w / 90, h / 90); } cv.toBlob(r, 'image/png'); });
+  const choose = (u, files) => { const dt = new u.w.DataTransfer(); files.forEach(([b, n]) => dt.items.add(new u.w.File([b], n, { type: b.type }))); const i = u.q('#picfile'); i.files = dt.files; i.dispatchEvent(new u.w.Event('change', { bubbles: true })); };
+  const addTo = async (u, t, files) => { await u.click(() => u.card(t).querySelector('[data-act=picadd]')); choose(u, files); await until(() => !u.q('#dlg').open || !u.q('#ferr').hidden, 8000); };
+  const imgs = (u, t) => [...(u.card(t)?.querySelectorAll('.pics img') || [])].filter(i => i.complete && i.naturalWidth), inStore = async () => (await base.pg.query('select name from storage.objects order by created_at')).rows;
+  const big = await photo(); await addTo(A, 'Magnet', [[big, 'sketch.png']]);
+  await check('Ann adds a photo to an idea and sees it', () => imgs(A, 'Magnet').length === 1, () => A.dlg() + A.card('Magnet')?.innerHTML.slice(0, 400));
+  await check('Ben sees it arrive', () => imgs(B, 'Magnet').length === 1, () => B.card('Magnet')?.innerHTML.slice(0, 400));
+  { const [f] = await inStore(), b = (await B.c.sb.storage.from('sketches').download(f.name)).data; log('It was made smaller before saving', b.size <= 204800 && Math.max(imgs(B, 'Magnet')[0].naturalWidth, imgs(B, 'Magnet')[0].naturalHeight) <= 1400 && b.type === 'image/jpeg', big.size + ' to ' + b.size); }
+  await addTo(B, 'Magnet', [[new Blob(['not a picture'], { type: 'image/png' }), 'notes.png']]); log('A file that is not an image is explained', B.dlg().includes('can’t be opened as an image'), B.dlg()); await B.click(() => B.btn('Cancel'));
+  const small = await photo(300, 200, '#36c'); await B.click(() => B.card('Magnet').querySelector('[data-act=picadd]')); choose(B, [[small, '1.png'], [small, '2.png'], [small, '3.png']]);
+  await check('Choosing too many is explained', () => B.dlg().includes('there is room for 2'), () => B.dlg()); await B.click(() => B.btn('Cancel')); log('And saves none of them', (await inStore()).length === 1);
+  await B.saved(); await addTo(B, 'Magnet', [[small, '1.png'], [small, '2.png']]); await check('Two at once work, and a full idea offers no more', () => imgs(A, 'Magnet').length === 3 && !A.card('Magnet').querySelector('[data-act=picadd]'), () => B.dlg() + imgs(A, 'Magnet').length);
+  await A.click(() => A.card('Magnet').querySelector('[data-act=pic]')); log('A tap opens the image large', A.q('.big')?.src.startsWith('blob:') && A.dlg().includes('Image 1 of 3'), A.dlg());
+  await A.click('[data-act=picdrop]'); await A.click('[data-act=picdrop]'); await check('Removing asks first, then reaches Ben', () => imgs(B, 'Magnet').length === 2, () => A.dlg() + imgs(B, 'Magnet').length);
+  await A.click('#undo'); await check('Undo brings the image back', () => imgs(A, 'Magnet').length === 3 && imgs(B, 'Magnet').length === 3, () => imgs(A, 'Magnet').length + '/' + imgs(B, 'Magnet').length);
+  await A.saved(); await A.click(() => A.card('Magnet').querySelector('[data-act=edit]')); await A.submit('#form'); await wait(150); log('Editing the text keeps the images', imgs(B, 'Magnet').length === 3);
+  { let doc; const make = A.w.URL.createObjectURL; A.w.HTMLAnchorElement.prototype.click = function () { }; A.w.URL.createObjectURL = b => { if (/wordprocessing/.test(b.type)) { doc = b; return '#'; } return make.call(A.w.URL, b); };
+    await A.click('#word'); await until(() => doc, 5000); A.w.URL.createObjectURL = make; const x = new TextDecoder().decode(await doc.arrayBuffer()), d = x.slice(x.indexOf('<w:document'), x.indexOf('</w:document>') + 13); window.imageDoc = doc;
+    log('The Word download includes the images', d.includes('Sketches and images') && (d.match(/<w:drawing>/g) || []).length === 3 && x.includes('word/media/image3.jpeg') && x.includes('Id="img3"') && !new DOMParser().parseFromString(d, 'text/xml').querySelector('parsererror'), d.length + ''); }
+  // Both add an image to the same idea at the same moment
+  await A.click('#add-ideas'); A.fill('#f-text', 'Shared sketch'); await A.submit('#form'); await check('The idea for the race arrives', () => B.card('Shared sketch')); await A.saved();
+  A.c.deaf = true; await addTo(B, 'Shared sketch', [[small, 'b.png']]); await B.saved(); await addTo(A, 'Shared sketch', [[small, 'a.png']]); await A.saved(); A.c.deaf = false;
+  await check('Images added at the same moment are both kept', () => imgs(A, 'Shared sketch').length === 2 && imgs(B, 'Shared sketch').length === 2 && !A.q('#dlg').open, () => A.dlg() + imgs(A, 'Shared sketch').length + '/' + imgs(B, 'Shared sketch').length);
+  // Clearing out files no card uses
+  { const pid = (await inStore())[0].name.split('/')[0], used = (await inStore()).length, stray = pid + '/99999999-9999-4999-8999-999999999999.jpg';
+    await base.pg.query(`insert into storage.objects (bucket_id, name) values ('sketches', $1)`, [stray]); await base.pg.query(`update storage.objects set created_at = now() - interval '3 days'`);
+    const reopen = async () => { await A.click('#projects'); await A.click(() => A.qa('[data-act=popen]')[0]); await A.click('#projects'); await A.click(() => A.qa('[data-act=topen]').find(b => b.parentElement.textContent.includes('Easier jar'))); await until(() => A.text().includes('Shared with Alpha')); await wait(200); };
+    await reopen(); log('Unused files stay while ideas have changed recently', (await inStore()).length === used + 1);
+    await base.pg.exec(`alter table entries disable trigger user; update entries set updated_at = now() - interval '3 days'; alter table entries enable trigger user`);
+    await reopen(); log('After a quiet day they are cleared, and used ones are kept', (await inStore()).length === used && !(await inStore()).some(f => f.name === stray), (await inStore()).length + ' of ' + used); await A.go('ideate'); await check('Images show again after reopening', () => imgs(A, 'Magnet').length === 3); }
+  await A.click(() => A.card('Shared sketch').querySelector('[data-act=edit]')); await A.click('[data-act=del]'); await check('Deleting an idea with images works', () => !B.card('Shared sketch'));
 
   // Opening a form straight after closing one must not disable its Save button
   A.q('#add-ideas').click(); A.btn('Cancel').click(); A.q('#add-ideas').click(); await wait(150);
@@ -215,6 +248,7 @@ try {
   log('No screen offers the instructor a way to edit', !leaks.length, leaks.join());
   await T.go('trace'); await T.go('report'); log('Tess can read the report', T.text().includes('Entries by team member'));
   await T.go('ideate'); await T.click('#tab-ideas'); await A.click('#tab-ideas');
+  await check('Tess sees the images but cannot add any', () => imgs(T, 'Magnet').length === 3 && !T.q('[data-act=picadd]'), () => T.card('Magnet')?.innerHTML.slice(0, 300)); await T.click(() => T.card('Magnet').querySelector('[data-act=pic]')); log('Or remove them', !!T.q('.big') && !T.q('[data-act=picdrop]')); await T.click(() => T.btn('Close'));
   await T.click(() => T.card('Magnet').querySelector('[data-act=talk]')); T.fill('#a-body', 'What if the lid is <i>plastic</i>?'); await T.submit('#say');
   await check('Her comment appears in the thread', () => T.dlg().includes('What if the lid is <i>plastic</i>?') && T.q('#a-body').value === '', () => T.dlg());
   await check('Ann sees it arrive on the card and in the menu', () => A.card('Magnet').innerText.includes('1 comment') && A.q('#nav-comments').textContent === 'Comments (1)', () => A.q('#nav').innerText);

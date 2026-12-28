@@ -171,6 +171,33 @@ try {
   await works('The instructor deletes the class', tess, `select delete_class($1)`, [klass]);
   log('The team and its work remain', (await q(ann, `select * from entries where project_id = $1`, [pid])).length === 1 && (await q(ann, `select class_id from teams`))[0].class_id === null);
 
+  // Images on idea cards
+  { const P0 = (await q(ann, `insert into projects (team_id, name) values ((select id from teams where name = 'Alpha'), 'Images') returning id`))[0].id, id = '11111111-2222-4333-8444-555555555555', put = `insert into storage.objects (bucket_id, name) values ('sketches', $1)`, see = `select name from storage.objects where name = $1`, drop = `delete from storage.objects where name = $1`, path = P0 + '/' + id + '.jpg';
+    log('The image store is private, for JPEGs up to 300 KB', (await pg.query(`select not public and file_size_limit = 307200 and allowed_mime_types = array['image/jpeg'] ok from storage.buckets where id = 'sketches'`)).rows[0].ok);
+    await works('A member adds an image', ann, put, [path]);
+    await works('And can see it', ann, see, [path]);
+    await denied('An outsider cannot see it', eve, see, [path]);
+    await denied('A signed-out visitor cannot see it', null, see, [path]);
+    await denied('An outsider cannot add one', eve, put, [P0 + '/' + id.replace('1', '2') + '.jpg']);
+    await denied('A signed-out visitor cannot add one', null, put, [P0 + '/' + id.replace('1', '3') + '.jpg']);
+    await denied('An outsider cannot remove one', eve, drop, [path]);
+    await denied('Nobody can move an image to another place', ann, `update storage.objects set name = 'x' where name = $1`, [path]);
+    for (const bad of ['loose.jpg', 'x/' + id + '.jpg', P0 + '/a.html', P0 + '/x/' + id + '.jpg', P0 + '/../' + id + '.jpg', P0 + '/' + id + '.jpg/x']) await denied('An unexpected path is refused: ' + bad.replace(P0, 'project'), ann, put, [bad]);
+    await denied('Files cannot go into another store', ann, `insert into storage.objects (bucket_id, name) values (null, $1)`, [path]);
+    const k3 = (await q(tess, `select create_class('Image class') id`))[0].id, kc3 = (await q(tess, `select join_code from classes where id = $1`, [k3]))[0].join_code, team0 = (await pg.query(`select team_id t from projects where id = $1`, [P0])).rows[0].t, was = (await pg.query(`select class_id c from teams where id = $1`, [team0])).rows[0].c;
+    await pg.query(`update teams set class_id = null where id = $1`, [team0]);
+    await denied('An instructor cannot see it before the team joins the class', tess, see, [path]);
+    await pg.query(`update teams set class_id = $1 where id = $2`, [k3, team0]);
+    await works('The team’s instructor can see it', tess, see, [path]);
+    await denied('But not add one', tess, put, [P0 + '/' + id.replace('1', '4') + '.jpg']);
+    await denied('Or remove one', tess, drop, [path]);
+    await pg.query(`update teams set class_id = $1 where id = $2`, [was, team0]); await q(tess, `select delete_class($1)`, [k3]);
+    await pg.query(`insert into storage.objects (bucket_id, name) select 'sketches', $1 || '/' || gen_random_uuid() || '.jpg' from generate_series(1, 99)`, [P0]);
+    await denied('A project holds at most 100 images', ann, put, [P0 + '/' + id.replace('1', '5') + '.jpg']);
+    await works('A member removes an image', ann, drop, [path]);
+    await works('Then there is room again', ann, put, [path]);
+    await pg.query(`delete from storage.objects`); await pg.query(`delete from projects where id = $1`, [P0]); }
+
   // Personal spaces
   const sue = await user('sue@example.com', 'Sue'), own = (await works('Sue gets a personal space', sue, `select my_space() id`))[0].id;
   log('Asking again gives the same one', (await q(sue, `select my_space() id`))[0].id === own && (await q(sue, `select * from teams`)).length === 1);

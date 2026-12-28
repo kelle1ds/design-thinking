@@ -11,6 +11,7 @@ export async function makeServer({ pg, as, user }) {
     create trigger z after insert or update on public.comments for each row execute function public.test_note();
     create trigger z after insert or update on public.projects for each row execute function public.test_note();`);
   const accounts = new Map(), clients = [];
+  const stored = new Map();
   let sent = 0;
 
   async function broadcast() {
@@ -73,6 +74,20 @@ export async function makeServer({ pg, as, user }) {
     c.sb = {
       from,
       rpc: async (fn, args) => { const ks = Object.keys(args); const r = await run(`select to_jsonb(${fn}(${ks.map((k, i) => `${k} => $${i + 1}`)})) j`, Object.values(args), true); return { ...r, data: r.data?.[0] }; },
+      // File storage: the bytes are kept here, but every request must pass the real access rules on storage.objects.
+      storage: { from: bucket => {
+        const q = (sql, p) => run(`with q as (${sql}) select to_jsonb(q) j from q`, p);
+        return {
+          async upload(path, blob, o) {
+            const b = (await pg.query('select * from storage.buckets where id = $1', [bucket])).rows[0];
+            if (blob.size > Number(b.file_size_limit) || !b.allowed_mime_types.includes(o.contentType)) return { data: null, error: { message: 'The object exceeded the maximum allowed size or type' } };
+            const r = await q('insert into storage.objects (bucket_id, name) values ($1, $2) returning name', [bucket, path]);
+            if (!r.error) stored.set(path, new Blob([await blob.arrayBuffer()], { type: o.contentType })); return r;
+          },
+          async download(path) { const r = await q('select name from storage.objects where bucket_id = $1 and name = $2', [bucket, path]); return r.error ? r : r.data.length ? { data: stored.get(path), error: null } : { data: null, error: { message: 'Object not found' } }; },
+          async list(dir) { const r = await q("select split_part(name, '/', 2) as name, created_at from storage.objects where bucket_id = $1 and name like $2", [bucket, dir + '/%']); return r; },
+          async remove(paths) { const out = []; for (const x of paths) { const r = await q('delete from storage.objects where bucket_id = $1 and name = $2 returning name', [bucket, x]); if (r.error) return r; if (r.data.length) stored.delete(x); out.push(...r.data); } return { data: out, error: null }; }
+        }; } },
       channel: () => {
         const ch = { on_: [], on(_, o, cb) { ch.on_.push({ ...o, cb }); return ch; }, subscribe(cb) { c.channels.push(ch); setTimeout(() => cb('SUBSCRIBED'), 5); return ch; } };
         return ch;
