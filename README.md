@@ -33,7 +33,7 @@ An instructor can create a class. Teams that enter its code let the instructor r
 
 | Role | Who | What they can do |
 |---|---|---|
-| Developer | One person, set in the database | Approve or remove instructors; see lists of accounts, classes and teams. No extra access to projects |
+| Developer | One person, set in the database | Approve or remove instructors; see lists of accounts, classes and teams; delete accounts, teams and projects. Sees the names of projects, but cannot open them |
 | Instructor | Approved by the developer | Create classes, read their teams' work, comment |
 | Team leader | Whoever creates the team, until they hand it over | Manage members and codes, join a class |
 | Member | Anyone who joins with the team's code | Edit the team's projects, comment |
@@ -64,6 +64,7 @@ Each phase in the app lists the sources for its methods. The list is `CITE` and 
 - `supabase/007_usage.sql`: counts for the Usage section on the Site admin page
 - `supabase/008_account_details.sql`: optional details in each account
 - `supabase/009_storage.sql`: sizes for the Storage section on the Site admin page
+- `supabase/010_delete.sql`: lets the developer delete accounts, teams and projects
 - `tests/`: browser tests
 
 ## Planned next
