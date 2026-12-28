@@ -73,7 +73,13 @@ try {
     await A.click('#nr-N3'); log('A missing requirement can be added from the table, already linked', A.q('#f-needs-2').checked && !A.q('#f-needs-0').checked); A.fill('#f-name', 'Close <fully> & "safely"\u0007'); await A.submit('#form');
     log('It then appears in the table', A.qa('.n2r tbody')[2].innerText.includes('R6') && A.qa('.n2r tbody')[2].innerText.includes('Not set'), A.q('.n2r').innerText);
     await A.click('#word'); { const z = await parts(files.at(-1)[1]); log('Symbols people type do not break the document', words(z['word/document.xml']).includes('Close <fully> & "safely"'), z['word/document.xml'].slice(-300)); }
-    await A.click('#undo'); await A.click('#tab-needs'); W.URL.createObjectURL = realUrl; await A.go('overview'); await A.click('#projects'); }
+    await A.go('test'); log('The Test page lists every requirement', A.qa('.rq').length === 6 && A.q('#tested').textContent === '2 of 6 requirements tested' && A.qa('.rq [data-act=add]').length === 6, A.text().slice(0, 600));
+    log('Tests sit under their requirement, newest first', A.qa('.rq')[0].querySelectorAll('.card').length === 2 && A.qa('.rq')[0].querySelector('.card h3').textContent === '17 N peak' && A.qa('.rq')[0].querySelector('.tag').textContent === 'Met' && A.qa('.rq')[5].innerText.includes('Not tested yet'), A.qa('.rq')[0]?.innerText);
+    await A.click(() => A.qa('.rq')[5].querySelector('[data-act=add]')); log('Its button opens a test for that requirement', A.q('#f-req').selectedOptions[0].textContent.includes('Close <fully>') && !!A.q('#f-date').value, A.dlg()); A.fill('#f-result', 'Shut in 2 s'); await A.submit('#form');
+    log('The new result appears there', A.q('#tested').textContent.startsWith('3 of 6') && A.qa('.rq')[5].innerText.includes('Shut in 2 s') && A.qa('.rq')[5].querySelector('[data-act=add]').textContent === 'Test again', A.qa('.rq')[5].innerText);
+    log('The checklist asks for every requirement', A.q('.checks').innerText.includes('Test every requirement'));
+    await A.click('#word'); { const z = await parts(files.at(-1)[1]), t = words(z['word/document.xml']); log('The Word download lists untested requirements too', t.includes('R6') && t.includes('Not tested yet') && t.includes('Requirements tested: 3 of 6') && t.includes('Shut in 2 s'), t.slice(0, 900)); window.testDoc = files.at(-1)[1]; }
+    await A.click('#undo'); await A.go('define'); await A.click('#undo'); await A.click('#tab-needs'); W.URL.createObjectURL = realUrl; await A.go('overview'); await A.click('#projects'); }
   // Signed in, but not in a team yet
   const bars = u => u.qa('.phase i').map(x => x.textContent.trim()[0]).join('');
   for (const k of ['meds', 'pantry', 'stairs', 'helmet', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
