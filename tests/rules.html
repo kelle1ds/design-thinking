@@ -78,6 +78,7 @@ try {
     await denied(`${who} cannot approve an instructor directly`, u, `select private.apply_instructor($1, true)`, [ben]);
     await denied(`${who} cannot approve through the app`, u, `select set_instructor($1, true)`, [ben]);
     await denied(`${who} cannot see the site lists`, u, `select site_overview()`);
+    await denied(`${who} cannot see the usage numbers`, u, `select site_usage()`);
     await denied(`${who} cannot add a role by hand`, u, `insert into site_roles (user_id, developer) values ($1, true) returning user_id`, [ben]);
   }
   await denied('A signed-out visitor cannot ask to be an instructor', null, `select ask_instructor()`);
@@ -125,6 +126,7 @@ try {
   await q(dee, `select set_instructor($1, true)`, [tess]); await works('Approving again restores the class', tess, `select * from entries`);
   await denied('An instructor cannot approve instructors', tess, `select set_instructor($1, true)`, [ben]);
   await denied('An instructor cannot see the site lists', tess, `select site_overview()`);
+  await denied('An instructor cannot see the usage numbers', tess, `select site_usage()`);
   await denied('An instructor cannot choose a team’s leader', tess, `select make_leader($1, $2)`, [team, ben]);
   await denied('A member cannot make themselves leader', ben, `select make_leader($1, $2)`, [team, ben]);
   await denied('A signed-out visitor cannot choose a leader', null, `select make_leader($1, $2)`, [team, ben]);
@@ -197,6 +199,28 @@ try {
     await works('A member removes an image', ann, drop, [path]);
     await works('Then there is room again', ann, put, [path]);
     await pg.query(`delete from storage.objects`); await pg.query(`delete from projects where id = $1`, [P0]); }
+
+  // Usage numbers: compare before and after adding work with known dates
+  { const use = async z => (await q(dee, z ? `select site_usage($1) u` : `select site_usage() u`, z ? [z] : []))[0].u, was = await use();
+    const [P1, P2, P3] = (await pg.query(`insert into projects (team_id, name, created_by, created_at, deleted) select (select id from teams where name = 'Alpha'), 'Secret ' || n, $1, date_trunc('week', now()) - interval '3 days', n = 3 from generate_series(1, 3) n returning id`, [ann])).rows.map(x => x.id);
+    const put = (p, k, id, who, at, gone = false) => pg.query(`insert into entries (project_id, kind, id, data, created_by, updated_by, created_at, updated_at, deleted) values ($1, $2, $3, '{"text":"Private words"}', $4, $4, ${at}, ${at}, $5)`, [p, k, id, who, gone]);
+    const last = `date_trunc('week', now()) - interval '3 days'`, old = `now() - interval '20 days'`;
+    await put(P1, 'interviews', 'u1', ann, last); await put(P1, 'empathy', 'u2', ann, last); await put(P1, 'needs', 'u3', ben, last); await put(P1, 'ideas', 'u4', ben, last, true);
+    await put(P1, 'pugh', 'u5', ben, last); await put(P1, 'interviews', 'given-x-i0', ann, last); await put(P2, 'interviews', 'given-x-i0', ann, last); await put(P2, 'risks', 'u6', ann, old); await put(P3, 'actions', 'u7', ann, last);
+    const now = await use(), d = (f, a = now, b = was) => (+f(a) || 0) - (+f(b) || 0);
+    log('Usage lists eight weeks, newest first', now.weeks.length === 8 && now.weeks.every((w, i) => !i || w.week < now.weeks[i - 1].week) && now.weeks.every(w => new Date(w.week + 'T12:00Z').getUTCDay() === 1), JSON.stringify(now.weeks));
+    log('Last week counts new cards once each, without supplied ones or scores', d(u => u.weeks[1].cards) === 5, JSON.stringify([was.weeks[1], now.weeks[1]]));
+    log('Last week counts people, not cards', now.weeks[1].people === 2 && d(u => u.weeks[1].projects) === 3, JSON.stringify(now.weeks[1]));
+    log('This week is unchanged by last week’s work', ['people', 'cards', 'projects', 'accounts'].every(k => d(u => u.weeks[0][k]) === 0));
+    log('Deleted projects are left out of the total', d(u => u.projects) === 2, JSON.stringify([was.projects, now.projects]));
+    log('Recent work is counted by when it changed', d(u => u.worked30) === 2 && d(u => u.worked7) <= 1, JSON.stringify(now));
+    const ph = (k, f) => d(u => u.phases?.[k]?.[f]);
+    log('Phases count projects that have work there', ph('empathize', 'projects') === 1 && ph('empathize', 'cards') === 2 && ph('define', 'projects') === 1 && ph('implement', 'projects') === 1, JSON.stringify([was.phases, now.phases]));
+    log('Deleted cards and projects count for no phase', ph('ideate', 'cards') === 0 && ph('implement', 'cards') === 1);
+    log('Usage holds no names or text', !/Secret|Private|Alpha|Ann|example/.test(JSON.stringify(now)));
+    log('A time zone moves the weeks, and a made-up one is ignored', (await use('America/New_York')).weeks.length === 8 && (await use('Nowhere/Land')).weeks[0].week === now.weeks[0].week);
+    const row = (await q(dee, `select site_overview() o`))[0].o.teams.find(t => t.name === 'Alpha'); log('The team list shows projects and last activity', row.projects >= 2 && Date.parse(row.last) > 0, JSON.stringify(row));
+    await pg.query(`delete from projects where id = any($1)`, [[P1, P2, P3]]); }
 
   // Information added to a challenge
   { const P0 = (await q(ann, `insert into projects (team_id, name) values ((select id from teams where name = 'Alpha'), 'Info') returning id`))[0].id, put = `insert into entries (project_id, kind, id, data) values ($1, $2, $3, jsonb_build_object('title', 'Brief', 'text', repeat('x', $4::int)))`;
