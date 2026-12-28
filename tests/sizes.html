@@ -29,8 +29,8 @@ async function run([name, w, h]) {
     }
   };
   const PAGES = ['overview', 'empathize', 'define', 'ideate', 'prototype', 'test', 'implement', 'trace', 'report'];
-  for (const start of [null, 'pr-jack', 'ch-meds']) {
-    if (start) { W.location.hash = 'overview'; await wait(40); q('#' + start).click(); await wait(60); }
+  for (const start of [null, 'pr-jack', 'new']) {
+    if (start) { W.location.hash = 'overview'; await wait(40); if (start === 'new') { q('#projects').click(); await wait(30); q('#pnew').click(); await wait(30); q('#f-name').value = 'Empty project'; q('#f-team').value = 'Me'; q('#form').requestSubmit(); } else q('#' + start).click(); await wait(60); }
     for (const p of PAGES) {
       W.location.hash = p; await wait(40); audit(p);
       for (const t of [...d.querySelectorAll('.tabs [data-act=tool]')].map(x => x.id)) {
