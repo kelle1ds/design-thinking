@@ -28,11 +28,12 @@ async function run([name, w, h]) {
       if (x.matches('select,input:not([type=checkbox]),textarea') && parseFloat(W.getComputedStyle(x).fontSize) < 16) bad.push(id + ' would make an iPhone zoom in');
     }
   };
-  const PAGES = ['overview', 'empathize', 'define', 'ideate', 'prototype', 'test', 'implement', 'trace', 'report'];
+  const PAGES = ['overview', 'challenge', 'empathize', 'define', 'ideate', 'prototype', 'test', 'implement', 'trace', 'report'];
   for (const start of [null, 'pr-jack', 'new']) {
     if (start) { W.location.hash = 'overview'; await wait(40); if (start === 'new') { q('#projects').click(); await wait(30); q('#pnew').click(); await wait(30); q('#f-name').value = 'Empty project'; q('#f-team').value = 'Me'; q('#form').requestSubmit(); } else q('#' + start).click(); await wait(60); }
     for (const p of PAGES) {
       W.location.hash = p; await wait(40); audit(p);
+      if (p === 'challenge') { q('#add-info').click(); await wait(20); audit('challenge form'); q('#dlg').close(); await wait(20); }
       for (const t of [...d.querySelectorAll('.tabs [data-act=tool]')].map(x => x.id)) {
         q('#' + t).click(); await wait(20); d.querySelectorAll('details').forEach(x => x.open = true); audit(p + ' ' + t);
         const add = q('main [data-act=add]'); if (add) { add.click(); await wait(20); audit(p + ' ' + t + ' form'); q('#dlg').close(); await wait(20); }
