@@ -312,6 +312,7 @@ window.makeCloud = (sb, ui) => {
     async askInstructor() { await ok(sb.rpc('ask_instructor', {})); await loadTeams(); },
     async setInstructor(target, allowed) { await ok(sb.rpc('set_instructor', { target, allowed })); await loadTeams(); },
     overview: () => ok(sb.rpc('site_overview', {})),
+    usage: () => ok(sb.rpc('site_usage', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' })),
     async makeLeader(t, member) { await ok(sb.rpc('make_leader', { team: t, member })); await loadTeams(); },
     async changePassword(now, next) {
       const { error } = await sb.auth.signInWithPassword({ email: S.user.email, password: now });
