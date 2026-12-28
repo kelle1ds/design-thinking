@@ -7,7 +7,7 @@
 window.makeCloud = (sb, ui) => {
   const META = ['name', 'challenge', 'datum', 'chosen', 'why'];
   const NOROLE = { developer: false, instructor: false, asked_at: null };
-  const S = { user: null, name: '', role: NOROLE, waiting: 0, names: new Map(), teams: [], classes: [], every: [], status: 'saved' };
+  const S = { user: null, name: '', role: NOROLE, waiting: 0, names: new Map(), teams: [], space: null, classes: [], every: [], status: 'saved' };
   let P = null;          // the open project: { pid, tid, meta, rows, votes, live, stale, tick, ch }
   let jobs = [], running = false, fails = 0, timer = 0, clashes = new Map(), fetching = null, opening = 0;
 
@@ -31,7 +31,7 @@ window.makeCloud = (sb, ui) => {
     const [r, c, t, m, p, j] = await Promise.all([
       ok(sb.from('site_roles').select('developer,instructor,asked_at').eq('user_id', uid)),
       ok(sb.from('classes').select('id,name,join_code,instructor_id,active,created_at').order('created_at')),
-      ok(sb.from('teams').select('id,name,join_code,class_id,created_at').order('created_at')),
+      ok(sb.from('teams').select('id,name,join_code,class_id,personal_for,created_at').order('created_at')),
       ok(sb.from('team_members').select('team_id,user_id,role,joined_at').order('joined_at')),
       ok(sb.from('profiles').select('id,name')),
       ok(sb.from('projects').select('id,team_id,name,deleted,created_at').order('created_at'))]);
@@ -46,10 +46,11 @@ window.makeCloud = (sb, ui) => {
         return { id: y.user_id, role: y.role, name: c > 1 ? `${n} (${c})` : n };
       });
       const k = c.find(y => y.id === x.class_id);
-      return { id: x.id, name: x.name, code: x.join_code, members, mine: members.some(y => y.id === uid), owner: members.some(y => y.id === uid && y.role === 'owner'),
+      return { id: x.id, name: x.personal_for ? members[0]?.name || 'Someone' : x.name, personal: !!x.personal_for, code: x.join_code, members, mine: members.some(y => y.id === uid), owner: members.some(y => y.id === uid && y.role === 'owner'),
         projects: j.filter(y => y.team_id === x.id), classId: x.class_id, className: k?.name || '', paused: !!k && !k.active, instructor: k?.active ? names.get(k.instructor_id) || 'The instructor' : '' };
     });
-    S.teams = every.filter(x => x.mine);
+    S.teams = every.filter(x => x.mine && !x.personal);
+    S.space = every.find(x => x.personal && x.mine) || null;   // your own online projects, if you have started any
     S.classes = c.filter(x => x.instructor_id === uid && x.active).map(x => ({ id: x.id, name: x.name, code: x.join_code, teams: every.filter(y => y.classId === x.id) }));
     S.every = every;                      // teams you are in, plus teams in classes you teach
   }
@@ -59,7 +60,7 @@ window.makeCloud = (sb, ui) => {
   function project() {
     if (!P?.meta) return null;
     const t = team(P.tid), uid = S.user?.id;
-    return { raw: shape(P.pid, P.meta, P.rows.values(), P.votes, t), tid: P.tid, tname: t?.name || '', ro: !!t && !t.mine, className: t?.className || '', instructor: t?.instructor || '',
+    return { raw: shape(P.pid, P.meta, P.rows.values(), P.votes, t), tid: P.tid, tname: t?.name || '', personal: !!t?.personal, ro: !!t && !t.mine, className: t?.className || '', instructor: t?.instructor || '',
       comments: [...P.comments.values()].filter(c => !c.deleted).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)).map(c => ({
         id: c.id, kind: c.kind, target: c.target, body: c.body, done: c.done, teacher: c.from_instructor, mine: c.author_id === uid, at: c.created_at,
         by: t?.members.find(m => m.id === c.author_id)?.name || S.names.get(c.author_id) || (c.from_instructor ? 'Instructor' : 'Former member') })) };
@@ -128,7 +129,7 @@ window.makeCloud = (sb, ui) => {
       for (const c of clashes.values()) {
         const now = p.rows.get(key(c.kind, c.id));
         if (now && !now.deleted && canon(now.data) === canon(c.data)) continue;   // it had saved after all
-        ui.conflict({ kind: c.kind, id: c.id, data: c.data, who: team(p.tid)?.members.find(m => m.id === now?.updated_by)?.name || 'A teammate', deleted: !now || now.deleted });
+        ui.conflict({ kind: c.kind, id: c.id, data: c.data, who: team(p.tid)?.personal ? 'Another of your devices' : team(p.tid)?.members.find(m => m.id === now?.updated_by)?.name || 'A teammate', deleted: !now || now.deleted });
       }
       clashes.clear();
     } finally {
@@ -253,7 +254,7 @@ window.makeCloud = (sb, ui) => {
   const auth = async q => { const { data, error } = await q; if (error) throw error; return data; };
   function setUser(u) {
     if ((u?.id || null) === (S.user?.id || null)) return;
-    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.role = NOROLE; S.waiting = 0; S.classes = []; S.every = []; S.names = new Map(); S.name = ''; }
+    if (S.user) { close(); jobs = []; clashes.clear(); clearTimeout(timer); fails = 0; setStatus('saved'); S.teams = []; S.space = null; S.role = NOROLE; S.waiting = 0; S.classes = []; S.every = []; S.names = new Map(); S.name = ''; }
     S.user = u || null;
     if (!u) return ui.session();
     loadTeams().catch(e => ui.error(friendly(e))).then(() => S.user?.id === u.id && ui.session());
@@ -294,6 +295,7 @@ window.makeCloud = (sb, ui) => {
       await auth(sb.auth.signOut({ scope: 'local' })); setUser(null);
     },
     async rename(name) { await ok(sb.from('profiles').update({ name }).eq('id', S.user.id)); await loadTeams(); },
+    async mySpace() { if (S.space) return S.space.id; const id = await ok(sb.rpc('my_space', {})); await loadTeams(); return id; },
     async createTeam(name) { const id = await ok(sb.rpc('create_team', { team_name: name })); await loadTeams(); return id; },
     async joinTeam(code) { const id = await ok(sb.rpc('join_team', { code })); await loadTeams(); return id; },
     async removeMember(t, member) { await ok(sb.rpc('remove_member', { team: t, member })); if (member === S.user.id && P?.tid === t) close(); await loadTeams(); },

@@ -8,6 +8,7 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 2. Open **SQL Editor**, start a new query, paste in all of [supabase/schema.sql](supabase/schema.sql) and click **Run**. Run it once, in a new project only. If anything fails, nothing is changed.
 3. Do the same with [supabase/002_instructor.sql](supabase/002_instructor.sql), which adds classes and comments. 
 4. Then do the same with [supabase/003_roles.sql](supabase/003_roles.sql), which adds the developer and instructor roles.
+5. Then [supabase/004_personal.sql](supabase/004_personal.sql), which adds online projects for people working alone.
 
 If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 
@@ -47,7 +48,7 @@ Running it again with another address moves the role to that person. Do not save
 
 1. The instructor signs in, opens the project menu, opens **Are you an instructor?** and asks for access. After the developer approves the request in **Site admin**, the same place lets them create a class.
 2. The class page shows a class code. **Copy instructions for teams** gives you text to send to students.
-3. Each team's leader opens **Team settings** and enters the class code.
+3. Each team's leader opens **Team settings** and enters the class code. A student working alone opens **Settings** beside **Your online projects** instead.
 4. The class page then lists every team with its progress, last change and open comments. Open a project to read it and comment.
 
 Comments are visible to the whole team. Anyone on the team, or the instructor, can mark a conversation as done. There are no email notices for new comments; open ones are counted in the app's menu.
@@ -60,7 +61,7 @@ Comments are visible to the whole team. Anyone on the team, or the instructor, c
 - **Backups:** do not count on automatic backups on the free plan. Ask teams to use **Download a backup** in the project menu at milestones.
 - **Student data:** names, emails and project work are stored with Supabase. Check with your school's IT or privacy office (FERPA in the US) before using this in a course. Keep grades out of it.
 - **Who can sign up:** anyone who finds the site can create an account, but can only see teams they have a join code for. You can turn off new sign-ups in Supabase once everyone has joined.
-- **Removing someone's account:** delete the user under **Authentication > Users**. Their name is removed, and the team keeps the cards.
+- **Removing someone's account:** delete the user under **Authentication > Users**. Their name is removed, and the team keeps the cards. Their own online projects are deleted.
 
 ## Tests
 

@@ -1,4 +1,4 @@
-# Design thinking studio
+# Design Challenge Studio
 
 A web app that walks a design team through six phases: empathize, define, ideate, prototype, test and implement. It is aimed at engineering senior design students, and can also be used in other courses and in industry.
 
@@ -25,7 +25,7 @@ Open `index.html` in a browser. There is nothing to install or build. The fonts 
 
 By default, work is saved only in the browser it was entered in. Use the project menu to back up a project or open a backup on another computer.
 
-With accounts turned on, people sign in, join a team with a code, and edit shared projects together. Changes appear on teammates' screens as they are made, and if two people change the same card, the app asks which version to keep. This needs a free or paid [Supabase](https://supabase.com) project. See [SETUP.md](SETUP.md).
+With accounts turned on, people can keep their own projects online and open them on any computer by signing in. They can also join a team with a code and edit shared projects together. Changes appear on teammates' screens as they are made, and if two people change the same card, the app asks which version to keep. This needs a free or paid [Supabase](https://supabase.com) project. See [SETUP.md](SETUP.md).
 
 An instructor can create a class. Teams that enter its code let the instructor read their work, follow their progress on one page and comment on any card, phase or project. Instructors cannot change a team's work, and a team can leave the class at any time.
 
@@ -58,6 +58,7 @@ Each phase in the app lists the sources for its methods. The list is `CITE` and 
 - `supabase/schema.sql`: database tables and access rules
 - `supabase/002_instructor.sql`: adds classes, the instructor view and comments
 - `supabase/003_roles.sql`: adds the developer and approved instructors
+- `supabase/004_personal.sql`: adds online projects for people working alone
 - `tests/`: browser tests
 
 ## Planned next

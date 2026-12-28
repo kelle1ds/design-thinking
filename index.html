@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Design thinking studio</title>
+<title>Design Challenge Studio</title>
 <meta name="claude:search" content="A guided workspace that walks an engineering design team through six design thinking phases: empathize, define, ideate, prototype, test and implement. Teams record interviews, needs, requirements, ideas, a Pugh matrix, prototypes, tests and risks, then see how they connect and copy out a report. Colourful sticky notes on a cobalt wall. Also known as a capstone or senior design project tool.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#14151d" media="(prefers-color-scheme:dark)">
@@ -60,7 +60,7 @@ nav a[aria-current]{border-color:var(--pink)}
 
 .hero{background:var(--wall);color:#fff;padding-block:clamp(26px,4vw,48px)}
 .hero p{margin-top:12px;font-size:17px}
-.hero small{color:#fff}
+.hero small{color:#fff}.brand{display:block;margin-bottom:8px;font-weight:600}
 .hero .btnrow{margin-top:18px}
 .next{background:#fff;color:var(--note);border-color:#fff}
 .wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:30px}
@@ -161,6 +161,7 @@ fieldset input{flex:none;width:20px;height:20px;margin-top:2px}
 .team{background:var(--panel);border-radius:8px;padding:14px 16px;display:grid;gap:10px}
 .team .proj:last-of-type{border-bottom:0}
 .inline{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.inline label{flex:1 1 200px}
+.pw{flex-wrap:nowrap}.pw label{flex:1 1 0;min-width:0}
 .said{border-left:4px solid var(--line);padding:2px 0 2px 12px;display:grid;gap:2px}
 .said.teacher{border-color:var(--pink)}
 .said p{white-space:pre-wrap}
@@ -380,7 +381,7 @@ let C=null,TP=null,tundo=[],later=false;   // C: accounts and syncing. TP: the o
 const local=()=>find(db.projects,db.cur)||db.projects[0];
 const cur=()=>TP||local();
 const dataOf=(k,x)=>Object.fromEntries(T[k].f.map(f=>[f[0],x[f[0]]]));
-function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname,ro:r.ro,className:r.className,instructor:r.instructor,comments:r.comments}):null}
+function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname,personal:r.personal,ro:r.ro,className:r.className,instructor:r.instructor,comments:r.comments}):null}
 // A flat picture of a project, one line per card, so we can see exactly what an action changed.
 function snap(p){const m=new Map(),u=C?.S.user?.id;
   for(const k of LISTS)for(const x of p[k])m.set('entry\n'+k+'\n'+x.id,JSON.stringify(dataOf(k,x)));
@@ -412,9 +413,10 @@ const PRACTICE=[['jar','Easier jar opening','Everyday products','Help people wit
  ['jack','A safer scissor jack','Mechanical engineering','Design a car jack that a nervous first-time user can turn without strain and trust to hold.',jack]];
 const practised=n=>db.projects.find(x=>x.sample&&x.name===n);
 const begun=n=>db.projects.find(x=>!x.sample&&x.name===n),teamsNow=()=>C?.S.user?C.S.teams:[];
+const online=n=>C?.S.space&&shared(C.S.space,n);
 const shared=(t,n)=>t.projects.find(x=>!x.deleted&&x.name===n);
-function challenges(p){return `<section id="challenges"><div class="wrap"><div class="tool"><div><h2>Design challenges</h2><p>An overview of each challenge. When you start one, the Empathize page is done for you, with made-up interviews. Your team completes the rest, from Define to Implement.</p><p id="own"><b>Have your own idea?</b> You or your team can come up with your own challenge instead. Open <b>Projects</b> at the top of the page and start a new project.</p>${!C?.S.user?'<p class="soft">You need an account to start one of the challenges below.</p>':teamsNow().length?'':'<p class="soft">Working as a team? Create or join your team first, so everyone shares one copy.</p>'}</div></div>
-  <div class="list">${CHALLENGES.map(([k,n,f,t])=>{const go=teamsNow().length?'Start':begun(n)?'Continue':'Start';return `<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!C?'<span>Needs an account</span>':!C.S.user?`<button id="ch-${k}" data-act="acct" aria-label="Sign in to start: ${n}">Sign in to start</button>`:p.name===n&&!teamsNow().length?'<span>Open now</span>':`<button id="ch-${k}" data-act="chal" data-w="${k}" aria-label="${go}: ${n}">${go}</button>`}</div></div>`}).join('')}</div></div></section>`}
+function challenges(p){return `<section id="challenges"><div class="wrap"><div class="tool"><div><h2>Design challenges</h2><p>An overview of each challenge. When you start one, the Empathize page is done for you, with made-up interviews. Your team completes the rest, from Define to Implement.</p><p id="own"><b>Have your own idea?</b> You or your team can come up with your own challenge instead. Open the Projects menu and start a new project there.</p><p><button id="ownp" data-act="projects">Open Projects</button></p>${!C?.S.user?'<p class="soft">You need an account to start one of the challenges below.</p>':teamsNow().length?'':'<p class="soft">Working as a team? Create or join your team first, so everyone shares one copy. Working alone? Press Start, and it is saved in your account.</p>'}</div></div>
+  <div class="list">${CHALLENGES.map(([k,n,f,t])=>{const go=!teamsNow().length&&(online(n)||begun(n))?'Continue':'Start';return `<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!C?'<span>Needs an account</span>':!C.S.user?`<button id="ch-${k}" data-act="acct" aria-label="Sign in to start: ${n}">Sign in to start</button>`:p.name===n&&!teamsNow().length?'<span>Open now</span>':`<button id="ch-${k}" data-act="chal" data-w="${k}" aria-label="${go}: ${n}">${go}</button>`}</div></div>`}).join('')}</div></div></section>`}
 function practice(p){return `<section id="practice"><div class="wrap"><div class="tool"><div><h2>Demonstration projects</h2><p>Worked examples that reach every phase, with a few steps left to finish. Your copy is saved only in this browser.</p></div></div>
   <div class="list">${PRACTICE.map(([k,n,f,t])=>`<div class="card"><small>${f}</small><h3>${n}</h3><p>${t}</p><div class="foot">${!TP&&p.sample&&p.name===n?'<span>Open now</span>':`<button id="pr-${k}" data-act="practise" data-w="${k}" aria-label="${practised(n)?'Continue':'Open'}: ${n}">${practised(n)?'Continue':'Open'}</button>`}</div></div>`).join('')}</div></div></section>`+challenges(p)}
 
@@ -423,8 +425,8 @@ function home(p){
   const pairs=[...new Map(p.loops.filter(l=>PN.indexOf(l.from)>PN.indexOf(l.to)).map(l=>[l.from+l.to,l])).values()];
   const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+.5)*100,b=(PN.indexOf(l.to)+.5)*100,d=44+i%3*12;
     return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/6}%"></em>${i===0?`<span style="left:${(a+b)/12}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
-  return `<div class="hero"><div class="wrap"><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
-  <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the project menu.</small>':''}${!p.ro&&p.interviews.some(given)?'<small>The interviews and empathy map came with this challenge and are made up. The rest is yours. Talk to real people too, and add what you learn.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
+  return `<div class="hero"><div class="wrap"><small class="brand">Design Challenge Studio</small><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
+  <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the Projects menu.</small>':''}${!p.ro&&p.interviews.some(given)?'<small>The interviews and empathy map came with this challenge and are made up. The rest is yours. Talk to real people too, and add what you learn.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`${p.personal?`Saved in your account. Sign in on any computer to open it.${p.instructor?'':' Only you can see it.'}`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.`}${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
   <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
   ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
   ${!TP&&p.sample?practice(p):''}<section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
@@ -452,7 +454,7 @@ function talkBox(){const{k,id}=talking,l=thread(k,id);return `${said(l)||'<p cla
 let talking=null;
 function talk(k,id){
   talking={k,id};
-  show(`<div class="stackd"><h2 id="dt">${e(about(k,id))}</h2><div id="thread" class="thread">${talkBox()}</div><form id="say"><label for="a-body">Add a comment<small>The whole team${TP.instructor?' and '+(TP.ro?'you':e(TP.instructor)):''} can see it.</small><textarea id="a-body" name="body" maxlength="4000" required autofocus></textarea></label>${err}<div class="row"><button class="go">Post comment</button><button type="button" class="push" data-act="close">Close</button></div></form></div>`)}
+  show(`<div class="stackd"><h2 id="dt">${e(about(k,id))}</h2><div id="thread" class="thread">${talkBox()}</div><form id="say"><label for="a-body">Add a comment<small>${TP.personal?(TP.ro?e(TP.tname):TP.instructor?e(TP.instructor):'Only you')+' can see it.':`The whole team${TP.instructor?' and '+(TP.ro?'you':e(TP.instructor)):''} can see it.`}</small><textarea id="a-body" name="body" maxlength="4000" required autofocus></textarea></label>${err}<div class="row"><button class="go">Post comment</button><button type="button" class="push" data-act="close">Close</button></div></form></div>`)}
 
 /* ---------- The developer's page ---------- */
 let adm=null;
@@ -483,7 +485,7 @@ function classView(id){
     ${r?`<td><button data-act="topen" data-id="${e(r.id)}">Open ${e(r.p.name)}</button></td>${PH.map(h=>{const d=h.ck.map(c=>c[2](r.p)),n=d.filter(Boolean).length;return `<td><div class="dots">${d.map((_,i)=>`<u class="${i<n?'on':''}"></u>`).join('')}</div><small>${n} of ${d.length}</small></td>`}).join('')}<td>${r.last?nice(day2(r.last)):'No cards yet'}</td><td>${r.open||'None'}</td>`:`<td colspan="9">${cls.rows?'No project yet':'Loading…'}</td>`}
     <td><button class="text" data-act="kout" data-id="${e(t.id)}">Remove</button></td></tr>`;
   return `<section><div class="wrap"><div class="tool"><div><h1>${e(k.name)}</h1><p>${plural(k.teams.length,'team')}. You can read their work and comment on it, but not change it.</p></div><button id="kload" data-act="kload" data-id="${e(id)}">Refresh</button></div>
-  <div class="team"><p>Give teams this class code: <b>${e(k.code)}</b></p><p class="soft">Each team’s leader enters it under Projects, Team settings. Don’t confuse it with a team’s own join code.</p><div class="row"><button data-act="kcopy" data-id="${e(id)}">Copy instructions for teams</button><button data-act="kcode" data-id="${e(id)}">Make a new code</button><button class="text push" data-act="kdel" data-id="${e(id)}">Delete class</button></div></div>
+  <div class="team"><p>Give teams this class code: <b>${e(k.code)}</b></p><p class="soft">Each team’s leader enters it under Projects, Team settings. A student working alone enters it under Projects, Settings. Don’t confuse it with a team’s own join code.</p><div class="row"><button data-act="kcopy" data-id="${e(id)}">Copy instructions for teams</button><button data-act="kcode" data-id="${e(id)}">Make a new code</button><button class="text push" data-act="kdel" data-id="${e(id)}">Delete class</button></div></div>
   ${cls.err?`<p class="gap" role="alert" style="margin-top:18px">${e(cls.err)}</p>`:''}
   ${k.teams.length?`<div class="scroll" style="margin-top:22px"><table class="class"><thead><tr><th scope="col">Team</th><th scope="col">Project</th>${PH.map(h=>`<th scope="col">${h.t}</th>`).join('')}<th scope="col">Last change</th><th scope="col">Open comments</th><th scope="col"><span class="soft">Class</span></th></tr></thead><tbody>${k.teams.map(t=>{const l=(cls.rows||[]).filter(r=>r.tid===t.id);return l.length?l.map(r=>row(t,r)).join(''):row(t)}).join('')}</tbody></table></div><p class="soft" style="margin-top:14px">Phase columns count finished checklist steps. The number after each name is how many cards that person added. It says nothing about quality, or work done outside the app.</p>`:'<div class="empty" style="margin-top:22px"><h3>No teams yet</h3><p>Teams appear here when their leader enters the class code.</p></div>'}</div></section>`}
 const day2=ms=>{const d=new Date(ms);return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
@@ -603,7 +605,7 @@ function reportView(p){
 function draw(){
   const p=cur(),r=route(),f=document.activeElement?.id;if(!TP)db.cur=p.id;later=false;
   $('mel').hidden=!!TP;$('acct').hidden=!C;$('acct').textContent=C?.S.user?C.S.name||'Account':'Sign in';syncText();
-  const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
+  const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':'Projects: '+p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
   $('nav').innerHTML=[['overview','Challenge'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
@@ -640,18 +642,18 @@ function openForm(f,v,msg){
   if(f.id&&!x&&!v)return;
   if(TP&&f.k&&f.id)f.base=x?JSON.stringify(dataOf(f.k,x)):'';
   v=v||(x?(f.k?x:{...x,team:x.team.join('\n')}):{date:day(),group:f.g,...(f.k?{}:{name:'',challenge:'',team:''})});
-  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':f.tid?'New project for '+e(C.team(f.tid)?.name):'New project'}</h2>${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" ${msg?"":"hidden"}>${e(msg)}</p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
+  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':f.tid&&!C.team(f.tid)?.personal?'New project for '+e(C.team(f.tid)?.name):'New project'}</h2>${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" ${msg?"":"hidden"}>${e(msg)}</p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
   form=f;
 }
 function values(){const o={},d=new FormData($('form'));for(const[k,,ty]of fieldsOf(form))o[k]=ty==='refs'?d.getAll(k):String(d.get(k)??'').trim();return o}
 document.addEventListener('submit',ev=>{
-  ev.preventDefault();if(SUBMIT[ev.target.id])return act(ev.target,SUBMIT[ev.target.id]);if(ev.target.id!=='form'||!form)return;
+  ev.preventDefault();for(const b of ev.target.querySelectorAll('[data-act=showpw]'))showPw(b,false);if(SUBMIT[ev.target.id])return act(ev.target,SUBMIT[ev.target.id]);if(ev.target.id!=='form'||!form)return;
   const o=values(),f=form,fail=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
   const need=fieldsOf(f).find(a=>a[4]&&!o[a[0]]);
   if(need)return fail('Fill in "'+need[1]+'" to save.');
   if(f.k==='loops'&&PN.indexOf(o.from)<=PN.indexOf(o.to))return fail('Choose an earlier phase to go back to.');
   if(f.base!==undefined&&TP){const x=find(TP[f.k],f.id),now=x?JSON.stringify(dataOf(f.k,x)):'';
-    if(now!==f.base){f.base=now;return fail(x?'A teammate changed this card while you were editing. Save again to replace their version, or cancel to keep it.':'A teammate deleted this card while you were editing. Save again to bring it back, or cancel.')}}
+    if(now!==f.base){f.base=now;return fail(x?mate()+' changed this card while you were editing. Save again to replace that version, or cancel to keep it.':mate()+' deleted this card while you were editing. Save again to bring it back, or cancel.')}}
   if(f.tid)return act(ev.target,async()=>{const id=await C.create(f.tid,o);dlg.close();await openTeam(id)});
   if(!f.k&&o.team!==undefined)o.team=[...new Set(o.team.split(/[\n,]/).map(s=>s.trim()).filter(Boolean))];
   if(!f.k&&o.team&&!o.team.length)return fail('Add at least one team member.');
@@ -664,8 +666,8 @@ document.addEventListener('submit',ev=>{
 });
 // Shows the menu at once, then again if the server has news and nothing has been typed yet.
 function projects(fresh){
-  if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.classes,C.S.role,C.S.waiting]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
-  show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser. Teammates can’t see these${C?.S.teams.length?' until you copy them to a team':' unless you send them a backup'}.${IOS&&!navigator.standalone?' Safari may clear it if you stay away for a week or more, so sign in and use a team project, or download a backup.':''}</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.teams.length?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy to a team</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
+  if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.space,C.S.classes,C.S.role,C.S.waiting]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
+  show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser.${C?.S.user?' Copy one online to open it on other computers or share it with a team.':' Teammates can’t see these unless you send them a backup.'}${IOS&&!navigator.standalone?' Safari may clear it if you stay away for a week or more, so sign in and work online, or download a backup.':''}</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.user?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy online</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
   <div class="row"><button id="pnew" class="${C?.S.user?'':'go'}" data-act="pnew">Start a new project${C?.S.user?' here':''}</button></div><h3>Demonstration projects</h3><p class="soft">Made-up examples to explore or finish.</p><div class="row"><button id="ps-jar" data-act="psample">Add the jar opener</button><button id="ps-lamp" data-act="psample" data-w="lamp">Add the desk lamp (industrial design)</button><button id="ps-jack" data-act="psample" data-w="jack">Add the scissor jack (engineering)</button></div>
   <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
   <label for="file">Open a backup file<input id="file" type="file" accept=".json,application/json"></label>
@@ -683,7 +685,11 @@ const SYNC={saved:'Saved',saving:'Saving…',offline:'Not saved yet. Trying agai
 function syncText(){$('sync').textContent=TP?SYNC[C.S.status]:'';$('sync').className=TP&&C.S.status==='offline'?'gap':''}
 function leaveTeam(){if(!TP)return;C.close();TP=null;tundo=[];remember('')}
 function remember(id){try{localStorage.setItem('design-thinking-last',id)}catch{}}
-function soloChallenge(c){const has=begun(c[1]);leaveTeam();if(has){db.cur=has.id;tabs={};save();draw()}else change(()=>{const p=challenge(c);db.projects.push(p);db.cur=p.id;tabs={}});location.hash='overview';scrollTo(0,0)}
+// Alone: carry on with your online copy, or one begun on this device before online projects existed, or start online.
+async function soloChallenge(c){
+  await C.loadTeams();const on=online(c[1]),has=!on&&begun(c[1]);
+  if(on)await openTeam(on.id);else if(has){leaveTeam();db.cur=has.id;tabs={};save();draw()}else{await toTeam(await C.mySpace(),challenge(c));toast('Started. It is saved in your account.')}
+  if(dlg.open)dlg.close();location.hash='overview';scrollTo(0,0)}
 async function openTeam(id,stay){tundo=[];tabs={};TP=null;const ok=await C.open(id);rebuild();if(ok)remember(id);if(!stay&&location.hash!=='#overview')location.hash='overview';draw()}
 // Runs a server action from a dialog: locks the buttons, and shows any problem in place.
 async function act(el,fn){
@@ -691,7 +697,8 @@ async function act(el,fn){
   try{await fn(el)}catch(x){const m=C.friendly(x);if(out?.isConnected){out.textContent=m;out.hidden=false;out.scrollIntoView({block:'nearest'})}else toast(m)}
   finally{bs.forEach(b=>b.disabled=false)}}
 const err='<p id="ferr" class="gap" role="alert" hidden></p>',val=(f,n)=>f.elements[n].value.trim();
-const inp=(n,l,ty,x='')=>`<label for="a-${n}">${l}<input id="a-${n}" name="${n}" type="${ty}" required ${x}></label>`;
+const inp=(n,l,ty,x='')=>{const f=`<label for="a-${n}">${l}<input id="a-${n}" name="${n}" type="${ty}" required ${x}${ty==='password'?' autocapitalize="off" autocorrect="off" spellcheck="false"':''}></label>`;return ty==='password'?`<div class="inline pw">${f}<button type="button" id="sh-${n}" data-act="showpw" data-n="${n}" aria-label="Show ${l.replace(/ <.*/,'').toLowerCase()}" aria-pressed="false">Show</button></div>`:f};
+function showPw(b,on){$('a-'+b.dataset.n).type=on?'text':'password';b.textContent=on?'Hide':'Show';b.setAttribute('aria-pressed',on)}
 function authDialog(m='in'){
   const up=m==='up',fg=m==='forgot';
   show(`<form id="${fg?'forgot':up?'signup':'signin'}"><h2 id="dt">${fg?'Reset your password':up?'Create an account':'Sign in'}</h2>
@@ -702,20 +709,25 @@ function authDialog(m='in'){
 function account(){
   if(!C.S.user)return authDialog();
   show(`<div class="stackd"><h2 id="dt">Your account</h2><p class="soft">Signed in as ${e(C.S.user.email)}. On a shared computer, sign out when you finish.</p><form id="rename" class="inline"><label for="a-name">Your name<input id="a-name" name="name" maxlength="60" required value="${e(C.S.name)}"></label><button>Save name</button></form>${C.S.role.developer||C.S.role.instructor?`<p>Your role: <b>${[C.S.role.developer&&'Developer',C.S.role.instructor&&'Instructor'].filter(Boolean).join(' and ')}</b></p>`:''}${err}<div class="row"><button data-act="chpw">Change password</button><button id="so" data-act="signout">Sign out</button><button class="push" data-act="close">Close</button></div></div>`)}
+const onlineRow=(p,i,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`;
+function mineHtml(){const s=C.S.space,l=s?s.projects.filter(p=>!p.deleted):[];
+  return `<div class="team" id="mine"><div class="row"><h3>Your online projects</h3><button id="ms" class="text push" data-act="mset">Settings</button></div><p class="soft">Saved in your account, so you can sign in on any computer and carry on. ${s?.instructor?e(s.instructor)+' can read them and comment.':'Only you can see them.'}</p>${l.length?`<div>${l.map((p,j)=>onlineRow(p,'m',j)).join('')}</div>`:''}<div class="row"><button id="mnew" class="go" data-act="mnew">Start an online project</button></div></div>`}
 function teamsHtml(){
   if(!C)return '';
-  if(!C.S.user)return '<div class="team"><h3>Work as a team</h3><p>Sign in to share a project and edit it together.</p><div class="row"><button class="go" data-act="acct">Sign in</button></div></div>';
-  return (C.S.role.developer?`<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${C.S.waiting?`, ${plural(C.S.waiting,'request')} waiting`:''}</button></div></div>`:'')+(C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
-  <div>${l.map((p,j)=>`<div class="proj"><b>${e(p.name)}${TP?.id===p.id?' <small>(open)</small>':''}</b>${TP?.id===p.id?`<button id="td-${i}-${j}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="to-${i}-${j}" data-act="topen" data-id="${e(p.id)}">Open</button>`}<button id="tx-${i}-${j}" class="text" data-act="tdel" data-id="${e(p.id)}">Delete</button></div>`).join('')||'<p>No projects yet.</p>'}</div>
+  if(!C.S.user)return '<div class="team"><h3>Work online</h3><p>Sign in to save projects in your account, open them on any computer and share them with a team.</p><div class="row"><button class="go" data-act="acct">Sign in</button></div></div>';
+  return (C.S.role.developer?`<div class="team"><div class="row"><h3>Site admin</h3><button id="ag" class="push" data-act="admin">Open${C.S.waiting?`, ${plural(C.S.waiting,'request')} waiting`:''}</button></div></div>`:'')+(C.S.classes.length?`<div class="team"><h3>Classes you teach</h3><div>${C.S.classes.map((k,i)=>`<div class="proj"><b>${e(k.name)} <small>${plural(k.teams.length,'team')}</small></b><button id="kg-${i}" data-act="kopen" data-id="${e(k.id)}">Open class</button></div>`).join('')}</div></div>`:'')+mineHtml()+C.S.teams.map((t,i)=>{const l=t.projects.filter(p=>!p.deleted);return `<div class="team"><div class="row"><h3>${e(t.name)}</h3><button id="ts-${i}" class="text push" data-act="tset" data-id="${e(t.id)}">Team settings</button></div><p class="soft">${e(t.members.map(m=>m.name).join(', '))}</p>
+  <div>${l.map((p,j)=>onlineRow(p,i,j)).join('')||'<p>No projects yet.</p>'}</div>
   <div class="row"><button id="tn-${i}" class="go" data-act="tnew" data-id="${e(t.id)}">Start a team project</button><span>Join code: <b>${e(t.code)}</b></span></div></div>`}).join('')+
   `<form id="tjoin" class="inline"><label for="a-code">Join a team<input id="a-code" name="code" maxlength="20" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Join code from a teammate"></label><button>Join</button></form><form id="tcreate" class="inline"><label for="a-tname">Create a team<input id="a-tname" name="tname" maxlength="80" required autocomplete="off" placeholder="Team name"></label><button>Create</button></form><details style="margin:0"><summary>${C.S.role.instructor?'Create a class':'Are you an instructor?'}</summary>${C.S.role.instructor?`<form id="kcreate" class="inline" style="padding-bottom:14px"><label for="a-kname">Create a class<small>You get a class code. Teams that enter it let you read their work and comment.</small><input id="a-kname" name="kname" maxlength="80" required autocomplete="off" placeholder="Class name"></label><button>Create class</button></form>`:C.S.role.asked_at?'<p style="padding-bottom:14px">Your request is waiting for approval. Open this menu again later to check.</p>':'<p>Instructors create classes, read their teams’ work and comment on it. The site’s developer approves each one, and will see your name and email.</p><div style="padding:10px 0 14px"><button id="iask" data-act="iask">Ask for instructor access</button></div>'}</details><p id="perr" class="gap" role="alert" hidden></p>`}
 function teamSettings(id){
-  const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted);
+  const t=C.team(id);if(!t)return projects();const gone=t.projects.filter(p=>p.deleted),solo=t.personal;
+  const cls=`<h3>Class</h3>${t.classId?`<p>${solo?'You are':'This team is'} in <b>${e(t.className)}</b>. ${t.paused?`The class is paused, so its instructor can’t see your work now.`:e(t.instructor)+` can read everything ${solo?'in your online projects':'the team records'} and comment on it.`}</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything ${solo?'in your online projects':'the team records'}, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s leader can enter a class code here.</p>'}
+  ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`;
+  if(solo)return show(`<div class="stackd"><h2 id="dt">Your online projects</h2><p class="soft">Working on your own in a class? Enter the class code here. If you are on a team, enter it in the team’s settings instead.</p>${cls}`);
   show(`<div class="stackd"><h2 id="dt">${e(t.name)}</h2><p>Give teammates this join code: <b>${e(t.code)}</b></p><p class="soft">Anyone with an account and this code can join and see everything the team has. ${t.owner?'Make a new code if it gets out.':''}</p>
   <div class="row"><button data-act="tcopy" data-id="${e(id)}">Copy an invitation</button>${t.owner?`<button data-act="tcode" data-id="${e(id)}">Make a new code</button>`:''}</div>
   <h3>Members</h3><div>${t.members.map(m=>`<div class="proj"><b>${e(m.name)}${m.role==='owner'?' <small>(team leader)</small>':''}</b>${m.id===C.S.user.id?`<button class="text" data-act="tkick" data-sure="Leave this team?" data-id="${e(id)}" data-m="${e(m.id)}">Leave</button>`:t.owner?`<button class="text" data-act="tlead" data-id="${e(id)}" data-m="${e(m.id)}">Make leader</button><button class="text" data-act="tkick" data-sure="Remove them?" data-id="${e(id)}" data-m="${e(m.id)}">Remove</button>`:''}</div>`).join('')}</div>
-  <h3>Class</h3>${t.classId?`<p>This team is in <b>${e(t.className)}</b>. ${t.paused?'The class is paused, so its instructor can’t see your work now.':e(t.instructor)+' can read everything the team records and comment on it.'}</p>${t.owner?`<div><button data-act="kleave" data-id="${e(id)}">Leave the class</button></div>`:''}`:t.owner?`<form id="kjoin" class="inline" data-id="${e(id)}"><label for="a-kcode">Join a class<small>Your instructor will be able to read everything the team records, and comment on it.</small><input id="a-kcode" name="kcode" maxlength="20" required autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Class code from your instructor"></label><button>Join class</button></form>`:'<p class="soft">Not in a class. The team’s leader can enter a class code here.</p>'}
-  ${gone.length?`<h3>Deleted projects</h3><div>${gone.map(p=>`<div class="proj"><b>${e(p.name)}</b><button data-act="trest" data-t="${e(id)}" data-id="${e(p.id)}">Restore</button></div>`).join('')}</div>`:''}${err}<div class="row"><button data-act="projects">Back to projects</button><button class="push" data-act="close">Close</button></div></div>`)}
+  ${cls}`)}
 const sure=(b,q)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=q;return false};   // second click confirms
 const SUBMIT={
   signin:async f=>{await C.signIn(val(f,'email'),f.elements.pw.value);dlg.close()},
@@ -727,7 +739,7 @@ const SUBMIT={
   tjoin:async f=>{await C.joinTeam(val(f,'code'));projects();toast('You joined the team')},
   tcreate:async f=>{const id=await C.createTeam(val(f,'tname'));teamSettings(id)},
   kcreate:async f=>{const id=await C.createClass(val(f,'kname'));dlg.close();location.hash='class/'+id},
-  kjoin:async f=>{const id=f.dataset.id;await C.joinClass(id,val(f,'kcode'));rebuild();draw();teamSettings(id);toast('Your team joined the class')},
+  kjoin:async f=>{const id=f.dataset.id;await C.joinClass(id,val(f,'kcode'));rebuild();draw();teamSettings(id);toast('You joined the class')},
   say:async f=>{await C.comment(talking.k,talking.id,val(f,'body'));f.reset();$('thread').lastElementChild?.scrollIntoView({block:'nearest'})}};
 const inDlg=(b,fn)=>act(b.closest('.stackd')||b,fn);
 const TEAM_ACT={
@@ -742,27 +754,28 @@ const TEAM_ACT={
   kdel:(d,b)=>sure(b,'Delete this class? Teams keep their work.')&&inDlg(b,async()=>{await C.deleteClass(d.id);rebuild();location.hash='overview';draw();toast('Class deleted')}),
   kout:(d,b)=>sure(b,'Remove this team?')&&inDlg(b,async()=>{await C.leaveClass(d.id);rebuild();draw();toast('Removed. The team keeps its work.')}),
   kleave:(d,b)=>sure(b,'Leave? Your instructor will lose access.')&&inDlg(b,async()=>{await C.leaveClass(d.id);rebuild();draw();teamSettings(d.id)}),
-  kcopy:d=>{const k=find(C.S.classes,d.id);copy(`Add your team to "${k.name}" in Design thinking studio.\n1. Open ${location.origin+location.pathname} and sign in.\n2. One person creates a team and shares its join code with teammates.\n3. That person clicks the project name, then Team settings, and enters this class code under Join a class: ${k.code}\nYour instructor will be able to read everything the team records and comment on it.`)},
-  acct:account,authgo:d=>authDialog(d.m),signout:(d,b)=>inDlg(b,async()=>{await C.signOut();dlg.close()}),
+  kcopy:d=>{const k=find(C.S.classes,d.id);copy(`Add your team to "${k.name}" in Design Challenge Studio.\n1. Open ${location.origin+location.pathname} and sign in.\n2. One person creates a team and shares its join code with teammates.\n3. That person clicks Projects at the top left, then Team settings, and enters this class code under Join a class: ${k.code}\nWorking alone? Skip steps 2 and 3. Click Projects at the top left, then Settings beside Your online projects, and enter the class code there.\nYour instructor will be able to read everything the team records and comment on it.`)},
+  showpw:(d,b)=>showPw(b,b.textContent==='Show'),acct:account,authgo:d=>authDialog(d.m),signout:(d,b)=>inDlg(b,async()=>{await C.signOut();dlg.close()}),
   topen:(d,b)=>inDlg(b,async()=>{await openTeam(d.id);dlg.close()}),
-  tnew:d=>openForm({tid:d.id}),tset:d=>teamSettings(d.id),
-  tdel:(d,b)=>sure(b,'Delete for the whole team?')&&inDlg(b,async()=>{await C.setDeleted(d.id,true);if(TP?.id===d.id){TP=null;tundo=[];remember('');draw()}projects();toast('Deleted. You can restore it in Team settings.')}),
+  tnew:d=>openForm({tid:d.id}),mnew:(d,b)=>inDlg(b,async()=>openForm({tid:await C.mySpace()})),mset:(d,b)=>inDlg(b,async()=>teamSettings(await C.mySpace())),tset:d=>teamSettings(d.id),
+  tdel:(d,b)=>sure(b,b.closest('#mine')?'Delete it?':'Delete for the whole team?')&&inDlg(b,async()=>{await C.setDeleted(d.id,true);if(TP?.id===d.id){TP=null;tundo=[];remember('');draw()}projects();toast('Deleted. You can restore it in the settings there.')}),
   trest:(d,b)=>inDlg(b,async()=>{await C.setDeleted(d.id,false);teamSettings(d.t);toast('Restored')}),
   tcode:(d,b)=>inDlg(b,async()=>{await C.resetCode(d.id);teamSettings(d.id);toast('The old code no longer works')}),
   tkick:(d,b)=>sure(b,d.sure)&&inDlg(b,async()=>{await C.removeMember(d.id,d.m);if(TP?.tid===d.id&&d.m===C.S.user.id){TP=null;tundo=[];remember('')}else rebuild();draw();teamSettings(d.id)}),
-  tcopy:d=>{const t=C.team(d.id);copy(`Join our team "${t.name}" in Design thinking studio.\n1. Open ${location.origin+location.pathname}\n2. Create an account or sign in.\n3. Click the project name, then enter this join code: ${t.code}`)},
-  copyto(d){const p=find(db.projects,d.id);show(`<div class="stackd"><h2 id="dt">Copy “${e(p.name)}” to a team</h2><p class="soft">The copy on this device stays as it is. In the team’s copy, every entry is shown as added by you, and votes start again.</p><div>${C.S.teams.map(t=>`<div class="proj"><b>${e(t.name)}</b><button data-act="copygo" data-id="${e(p.id)}" data-t="${e(t.id)}">Copy here</button></div>`).join('')}</div>${err}<div class="row"><button data-act="projects">Back</button></div></div>`)},
-  copygo:(d,b)=>inDlg(b,async()=>{await toTeam(d.t,find(db.projects,d.id));dlg.close();toast('Copied. Your team can open it now.')}),
+  tcopy:d=>{const t=C.team(d.id);copy(`Join our team "${t.name}" in Design Challenge Studio.\n1. Open ${location.origin+location.pathname}\n2. Create an account or sign in.\n3. Click Projects at the top left, then enter this join code: ${t.code}`)},
+  copyto(d){const p=find(db.projects,d.id);show(`<div class="stackd"><h2 id="dt">Copy “${e(p.name)}” online</h2><p class="soft">The copy on this device stays as it is and will not update. In the online copy, every entry is shown as added by you, and votes start again.</p><div>${C.S.teams.map(t=>`<div class="proj"><b>${e(t.name)}</b><button data-act="copygo" data-id="${e(p.id)}" data-t="${e(t.id)}">Copy here</button></div>`).join('')}<div class="proj"><b>Just me</b><button id="cg-me" data-act="copygo" data-id="${e(p.id)}" data-t="">Copy here</button></div></div>${err}<div class="row"><button data-act="projects">Back</button></div></div>`)},
+  copygo:(d,b)=>inDlg(b,async()=>{await toTeam(d.t||await C.mySpace(),find(db.projects,d.id));dlg.close();toast(d.t?'Copied. Your team can open it now.':'Copied. Sign in on any computer to open it.')}),
   chalteam:(d,b)=>inDlg(b,async()=>{const c=CHALLENGES.find(x=>x[0]===d.w);await C.loadTeams();const t=C.team(d.t),on=t&&shared(t,c[1]);
     if(on)await openTeam(on.id);else await toTeam(d.t,challenge(c));dlg.close();scrollTo(0,0);toast(on?'Your team already started this one, so here it is.':'Started. Your team can open it now.')})};
 async function toTeam(tid,p){const en=LISTS.flatMap(k=>p[k].map(x=>({kind:k,id:x.id,data:dataOf(k,x)})));
     for(const k in p.pugh)en.push({kind:'pugh',id:k,data:{v:p.pugh[k]}});
     const id=await C.create(tid,{name:p.name.slice(0,200),challenge:p.challenge,datum:p.datum,chosen:p.chosen,why:p.why},en);await openTeam(id)}
 let clash=[];
+const mate=()=>TP?.personal?'Another of your devices':'A teammate';
 function nextClash(){
   if(dlg.open||!clash.length||!TP)return;const c=clash.shift();
-  if(c.kind==='pugh'){toast(c.who+' changed that score first, so theirs was kept.');return nextClash()}
-  openForm({k:c.kind,id:c.id},c.data,c.deleted?'A teammate deleted this card before your change was saved. Save to bring it back with your version, or cancel.':c.who+' changed this card just before you did. This is your version. Save to replace theirs, or cancel to keep theirs.')}
+  if(c.kind==='pugh'){toast(c.who+' changed that score first, so that one was kept.');return nextClash()}
+  openForm({k:c.kind,id:c.id},c.data,c.deleted?mate()+' deleted this card before your change was saved. Save to bring it back with your version, or cancel.':c.who+' changed this card just before you did. This is your version. Save it to replace the other one, or cancel to keep the other one.')}
 // A teammate's change redraws the page, unless you are in the middle of typing on it.
 function remote(){rebuild();if(dlg.open&&$('thread')&&TP&&talking)$('thread').innerHTML=talkBox();if($('main').contains(document.activeElement)&&/TEXTAREA|SELECT|INPUT/.test(document.activeElement.tagName))later=true;else draw()}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(later&&!/TEXTAREA|SELECT|INPUT/.test(document.activeElement?.tagName))draw()},0));
@@ -773,7 +786,7 @@ async function connect(){
   if(!window.supabase)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>no(new Error('Sign-in could not load'));document.head.append(s)});
   C=window.makeCloud(window.supabase.createClient(c.url,c.key),{
     changed:remote,status:syncText,error:m=>toast(m),conflict:x=>{clash.push(x);nextClash()},
-    gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project is no longer shared with you, or a teammate deleted it.')},
+    gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project was deleted, or is no longer shared with you.')},
     recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
     async session(){
       if(!C.S.user){TP=null;cls=null;adm=null;tundo=[];clash=[];return draw()}
@@ -874,15 +887,15 @@ const ACT={
   choose:d=>change(()=>{const p=cur();p.chosen=p.chosen===d.id?'':d.id}),
   prompt(){prompt++;draw()},
   undo(){
-    if(TP){const d=tundo.pop();if(!d)return;$('toast').hidden=true;const now=snap(TP);if(d.some(x=>now.get(x.k)!==x.after)){toast('A teammate has changed this since, so it was not undone.');return draw()}
+    if(TP){const d=tundo.pop();if(!d)return;$('toast').hidden=true;const now=snap(TP);if(d.some(x=>now.get(x.k)!==x.after)){toast(mate()+' has changed this since, so it was not undone.');return draw()}
       return send(d.map(x=>({k:x.k,before:x.after,after:x.before})))}
     if(!undo.length)return;adopt(JSON.parse(undo.pop()));save();$('toast').hidden=true;draw()},
   projects,pnew(){leaveTeam();openForm({})},pedit:d=>openForm({id:d.id}),
   popen(d){dlg.close();leaveTeam();db.cur=d.id;tabs={};save();draw();location.hash='overview'},
   pdel(d){dlg.close();leaveTeam();change(()=>{db.projects=db.projects.filter(p=>p.id!==d.id)});toast('Project deleted',1)},
-  chal(d){if(!C?.S.user)return;const c=CHALLENGES.find(x=>x[0]===d.w),ts=teamsNow();if(!ts.length)return soloChallenge(c);
-    show(`<div class="stackd"><h2 id="dt">Start “${c[1]}”</h2><p class="soft">Choose who will work on it. A team shares one copy.</p><div>${ts.map((t,i)=>`<div class="proj"><b>${e(t.name)}</b><button id="ct-${i}" data-act="chalteam" data-w="${c[0]}" data-t="${e(t.id)}">${shared(t,c[1])?'Continue':'Start'}</button></div>`).join('')}<div class="proj"><b>Just me, on this device</b><button id="ct-me" data-act="chalme" data-w="${c[0]}">${begun(c[1])?'Continue':'Start'}</button></div></div>${err}<div class="row"><button data-act="close">Cancel</button></div></div>`)},
-  chalme(d){dlg.close();if(!C?.S.user)return;soloChallenge(CHALLENGES.find(x=>x[0]===d.w))},
+  chal(d,b){if(!C?.S.user)return;const c=CHALLENGES.find(x=>x[0]===d.w),ts=teamsNow();if(!ts.length)return act(b.closest('.card'),()=>soloChallenge(c));
+    show(`<div class="stackd"><h2 id="dt">Start “${c[1]}”</h2><p class="soft">Choose who will work on it. A team shares one copy.</p><div>${ts.map((t,i)=>`<div class="proj"><b>${e(t.name)}</b><button id="ct-${i}" data-act="chalteam" data-w="${c[0]}" data-t="${e(t.id)}">${shared(t,c[1])?'Continue':'Start'}</button></div>`).join('')}<div class="proj"><b>Just me</b><button id="ct-me" data-act="chalme" data-w="${c[0]}">${online(c[1])||begun(c[1])?'Continue':'Start'}</button></div></div>${err}<div class="row"><button data-act="close">Cancel</button></div></div>`)},
+  chalme:(d,b)=>C?.S.user&&inDlg(b,()=>soloChallenge(CHALLENGES.find(x=>x[0]===d.w))),
   practise(d){const[,n,,,make]=PRACTICE.find(x=>x[0]===d.w),has=practised(n);leaveTeam();if(has){db.cur=has.id;tabs={};save();draw()}else change(()=>{const p=make();db.projects.push(p);db.cur=p.id;tabs={}});location.hash='overview';scrollTo(0,0)},
   psample(d){dlg.close();leaveTeam();change(()=>{const p=d.w==='lamp'?lamp():d.w==='jack'?jack():sample();db.projects.push(p);db.cur=p.id});location.hash='overview'},
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
