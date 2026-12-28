@@ -49,11 +49,25 @@ try {
   log('The first page is now called Challenge', A.q('#nav-overview').textContent === 'Challenge' && !A.q('nav').innerText.includes('Overview'));
   log('Demonstration projects come before design challenges', !!(A.q('#practice').compareDocumentPosition(A.q('#challenges')) & 4));
   log('Signed out, challenges show only an overview and a way to sign in', A.qa('#challenges .card').length === 4 && A.qa('#challenges button').length === 4 && A.qa('#challenges button').every(b => b.textContent === 'Sign in to start') && !A.q('[data-act=chal]') && A.q('#challenges').innerText.includes('fit in a small van') && !A.q('#challenges').innerText.includes('Appliance delivery driver'), A.q('#challenges').innerText);
+  log('A note says people can bring their own challenge', A.q('#challenges #own')?.innerText.includes('come up with your own challenge'));
   await A.click('#ch-meds'); await check('Trying to start one asks for an account', () => A.dlg().includes('Create an account') && JSON.parse(A.store['design-thinking-studio-v1'] || '{"projects":[]}').projects.every(p => p.name !== 'Medication people remember'), () => A.dlg()); await A.click(() => A.btn('Cancel'));
   await A.click('#acct'); A.fill('#a-email', 'no@example.com'); A.fill('#a-pw', 'wrong'); await A.submit('#signin');
   await check('A wrong password gives a clear message', () => A.dlg().includes('don’t match')); await A.click(() => A.btn('Cancel'));
   await signUp(A, 'Ann'); await signUp(B, 'Ben');
   await check('After sign-up the project menu opens', () => A.dlg().includes('Create a team') && A.q('#acct').textContent === 'Ann', () => A.dlg());
+  // Word documents
+  { const W = A.w, files = [], parts = async b => { const u = new Uint8Array(await b.arrayBuffer()), d = new DataView(u.buffer), o = {}; for (let i = 0; d.getUint32(i, true) === 0x04034b50;) { const n = d.getUint32(i + 18, true), m = d.getUint16(i + 26, true); o[new TextDecoder().decode(u.slice(i + 30, i + 30 + m))] = new TextDecoder().decode(u.slice(i + 30 + m, i + 30 + m + n)); i += 30 + m + n; } return o; };
+    const words = x => [...new DOMParser().parseFromString(x, 'text/xml').getElementsByTagName('w:p')].map(q => [...q.getElementsByTagName('w:t')].map(t => t.textContent).join('')).join('\n');
+    let blob; W.URL.createObjectURL = b => { blob = b; return '#'; }; W.HTMLAnchorElement.prototype.click = function () { files.push([this.download, blob]); };
+    if (A.dlg()) await A.click(() => A.btn('Close'));
+    const has = { empathize: ['I can hold it or I can twist it', 'Empathy map', 'Frustrated before cooking'], define: ['Needs to requirements', '20 N or less', 'R5'], ideate: ['Weighted total', 'Ratcheting cap', 'Chosen concept'], prototype: ['Build log', 'Total cost'], test: ['Test results', 'Wished', 'Going back'], implement: ['Action plan', 'Priority number'] };
+    for (const h in has) { await A.go(h); log('On ' + h + ', the download is just above the references', A.q('#download')?.nextElementSibling === A.q('#refs') && A.qa('#word').length === 1); await A.click('#word'); const [name, b] = files.at(-1), z = await parts(b), t = words(z['word/document.xml']), bad = Object.entries(z).filter(([, x]) => new DOMParser().parseFromString(x, 'text/xml').querySelector('parsererror'));
+      log('The ' + h + ' page downloads a Word document', name === 'easier-jar-opening-' + h + '.docx' && Object.keys(z).length === 8 && !bad.length && has[h].every(s => t.includes(s)) && t.includes('References for the methods') && t.includes('are made up'), name + bad + t.slice(0, 400)); }
+    await A.go('define'); await A.click('#tab-n2r'); log('The Needs to requirements table groups requirements by need', A.qa('.n2r tbody').length === 3 && A.qa('.n2r tbody')[0].rows.length === 3 && A.qa('.n2r tbody')[2].innerText.includes('No requirement yet'), A.q('.n2r')?.innerText);
+    await A.click('#nr-N3'); log('A missing requirement can be added from the table, already linked', A.q('#f-needs-2').checked && !A.q('#f-needs-0').checked); A.fill('#f-name', 'Close <fully> & "safely"\u0007'); await A.submit('#form');
+    log('It then appears in the table', A.qa('.n2r tbody')[2].innerText.includes('R6') && A.qa('.n2r tbody')[2].innerText.includes('Not set'), A.q('.n2r').innerText);
+    await A.click('#word'); { const z = await parts(files.at(-1)[1]); log('Symbols people type do not break the document', words(z['word/document.xml']).includes('Close <fully> & "safely"'), z['word/document.xml'].slice(-300)); }
+    await A.click('#undo'); await A.click('#tab-needs'); await A.go('overview'); await A.click('#projects'); }
   // Signed in, but not in a team yet
   const bars = u => u.qa('.phase i').map(x => x.textContent.trim()[0]).join('');
   for (const k of ['meds', 'pantry', 'stairs', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
