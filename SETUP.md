@@ -12,6 +12,7 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 6. Then [supabase/005_images.sql](supabase/005_images.sql), which adds private storage for images on idea cards.
 7. Then [supabase/006_challenge_info.sql](supabase/006_challenge_info.sql), which lets teams add information to their challenge.
 8. Then [supabase/007_usage.sql](supabase/007_usage.sql), which adds the counts for the Usage section on the Site admin page.
+9. Then [supabase/008_account_details.sql](supabase/008_account_details.sql), which adds optional details to each account.
 
 If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 
