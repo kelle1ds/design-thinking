@@ -60,6 +60,7 @@ Each phase in the app lists the sources for its methods. The list is `CITE` and 
 - `supabase/003_roles.sql`: adds the developer and approved instructors
 - `supabase/004_personal.sql`: adds online projects for people working alone
 - `supabase/005_images.sql`: adds private storage for images on idea cards
+- `supabase/006_challenge_info.sql`: lets teams add information to their challenge
 - `tests/`: browser tests
 
 ## Planned next

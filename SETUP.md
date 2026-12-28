@@ -10,6 +10,7 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 4. Then do the same with [supabase/003_roles.sql](supabase/003_roles.sql), which adds the developer and instructor roles.
 5. Then [supabase/004_personal.sql](supabase/004_personal.sql), which adds online projects for people working alone.
 6. Then [supabase/005_images.sql](supabase/005_images.sql), which adds private storage for images on idea cards.
+7. Then [supabase/006_challenge_info.sql](supabase/006_challenge_info.sql), which lets teams add information to their challenge.
 
 If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 

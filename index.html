@@ -63,7 +63,7 @@ nav a[aria-current]{border-color:var(--pink)}
 .hero small{color:#fff}.brand{display:block;margin-bottom:8px;font-weight:600}
 .hero .btnrow{margin-top:18px}
 .next{background:#fff;color:var(--note);border-color:#fff}
-.wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:30px}
+.wall{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:30px}
 .phase{display:flex;flex-direction:column;gap:8px;padding:16px 14px;min-height:196px;background:var(--c);color:var(--note);text-decoration:none;box-shadow:3px 6px 0 #0003;rotate:var(--r);transition:translate .15s}
 @media(hover:hover){.phase:hover{translate:0 -5px}}
 .phase b{font-size:21px;line-height:1.1;font-weight:800}
@@ -76,8 +76,10 @@ nav a[aria-current]{border-color:var(--pink)}
 .arcs svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .arcs em{position:absolute;top:-4px;margin-left:-7px;border:7px solid transparent;border-top:0;border-bottom:11px solid #fff}
 .arcs span{position:absolute;bottom:0;translate:-50% 0;background:var(--wall);padding-inline:10px;font:18px/1.2 'Patrick Hand',cursive;white-space:nowrap}
-@media(max-width:959px){.wall{grid-template-columns:repeat(3,minmax(0,1fr))}.arcs{display:none}}
-@media(max-width:560px){.wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase{min-height:176px;padding:13px 12px}}
+@media(min-width:960px) and (max-width:1180px){.phase{padding-inline:11px}.phase b{font-size:18px}}
+@media(max-width:959px){.wall{grid-template-columns:repeat(4,minmax(0,1fr))}.arcs{display:none}}
+@media(max-width:560px){.wall{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.phase{min-height:176px;padding:13px 12px}.phase.ch{grid-column:1/-1;min-height:0}}
+.long{white-space:pre-wrap;overflow-wrap:anywhere;max-width:85ch}.info{margin-bottom:14px}.info details{margin:0;padding:0}.brief{white-space:pre-wrap;font-size:17px;max-width:80ch;margin-top:8px}
 
 section{padding-block:clamp(26px,4vw,44px)}
 .refs{padding:0;list-style:none;display:grid;gap:12px;margin-top:14px}.refs li{max-width:80ch;font-size:15px;overflow-wrap:anywhere}.refs b{display:block}
@@ -219,9 +221,17 @@ const PH=[
  {id:'implement',t:'Implement',c:'#ffa28f',r:'.7deg',q:'How does it reach people?',d:'Plan how the design gets finished, handed over and used, and deal with what could go wrong.',tools:['actions','risks'],
   ck:[['Give every task an owner and a due date','actions',p=>p.actions.length>0&&p.actions.every(a=>a.owner&&a.due)],['Score at least three risks','risks',p=>p.risks.length>=3],['Give the highest risk an action','risks',p=>{const r=[...p.risks].sort((a,b)=>rpn(b)-rpn(a))[0];return !!r&&!!r.action}]]}];
 
+// The page before the first phase, where a team adds to the challenge it was given.
+const CH={id:'challenge',t:'Challenge',c:'#ffffff',r:'.8deg',q:'What have we been asked to do?'};
+const LONG=40000;   // characters in one piece of added information
+
 /* ---------- Tools. Fields are [key, label, type, options or hint, required]. ---------- */
 const area='area',PN=PH.map(p=>p.t);
 const T={
+ info:{t:'Challenge information',one:'information',d:'Anything that adds to the challenge: a sponsor’s brief, rules, sizes, links or notes from a meeting.',
+  how:['Paste text, or choose a Word, PDF or text file.'],
+  f:[['title','Title','text','For example: Sponsor’s brief',1],['text','Information','long','Paste or type it here',1]],
+  h:x=>x.title},
  interviews:{t:'Interview notes',one:'interview',d:'One entry per person. Keep what they said apart from what you noticed.',
   how:['Ask about the last time something happened, not what they usually do.','Ask "why?" and "can you show me?" more than you ask about solutions.','Write quotes word for word. Leave out full names and private details.'],
   f:[['who','Who did you talk to?','text','A short description, not a full name',1],['setting','Where and how'],['quote','What they said, word for word',area],['saw','What you noticed',area]],
@@ -448,7 +458,7 @@ const me=()=>{const p=cur();if(TP)return C.S.name;return p.team.includes(db.me)?
 /* ---------- Views ---------- */
 const tick=on=>`<svg viewBox="0 0 20 20" role="img" aria-label="${on?'Done':'Not done'}"><rect x="1.5" y="1.5" width="17" height="17" fill="${on?'#14151c':'none'}" stroke="#14151c" stroke-width="2"/>${on?'<path d="M5 10.5l3.4 3.4L15 6.5" fill="none" stroke="#fff" stroke-width="2.4"/>':''}</svg>`;
 const goBtn=(k,txt,cls='')=>`<button id="go-${k}-${cls}" class="${cls}" data-act="tool" data-k="${k}">${txt}</button>`;
-const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':h==='admin'&&C?.S.role.developer?'admin':'overview'};
+const route=()=>{const h=location.hash.slice(1);return PH.some(p=>p.id===h)||h==='challenge'||h==='trace'||h==='report'||h==='comments'&&talks()?h:h.startsWith('class/')&&C?.S.classes.some(k=>k.id===h.slice(6))?'class':h==='admin'&&C?.S.role.developer?'admin':'overview'};
 
 // Both lists are on every Challenge page except an instructor's: near the top of a sample, at the end of real work.
 const PRACTICE=[['jar','Easier jar opening','Everyday products','Help people with weak or painful hands open jars on their own.',sample],
@@ -466,15 +476,26 @@ function practice(p){return `<section id="practice"><div class="wrap"><div class
 function home(p){
   const nx=PH.flatMap(h=>h.ck.map(c=>[h,c])).find(([,c])=>!c[2](p));
   const pairs=[...new Map(p.loops.filter(l=>PN.indexOf(l.from)>PN.indexOf(l.to)).map(l=>[l.from+l.to,l])).values()];
-  const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+.5)*100,b=(PN.indexOf(l.to)+.5)*100,d=44+i%3*12;
-    return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/6}%"></em>${i===0?`<span style="left:${(a+b)/12}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
+  const arcs=pairs.map((l,i)=>{const a=(PN.indexOf(l.from)+1.5)*100,b=(PN.indexOf(l.to)+1.5)*100,d=44+i%3*12;
+    return[`<path d="M${a} 0C${a} ${d*1.33},${b} ${d*1.33},${b} 6" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`,`<em style="left:${b/7}%"></em>${i===0?`<span style="left:${(a+b)/14}%">${pairs.length>1?'We went back '+plural(p.loops.length,'time'):'We went back to '+e(l.to)}</span>`:''}`]});
   return `<div class="hero"><div class="wrap"><small class="brand">Design Challenge Studio</small><h1>${e(p.name)}</h1><p>${e(p.challenge)||'Add the challenge you are working on.'}</p>
   <div class="row btnrow">${p.ro?(C.S.classes.length?`<a class="btn next" href="#class/${e(C.team(p.tid)?.classId)}">Back to ${e(p.className||'the class')}</a>`:''):nx?`<button id="next" class="next" data-act="tool" data-k="${nx[1][1]}">Next in ${nx[0].t}: ${e(nx[1][0].charAt(0).toLowerCase()+nx[1][0].slice(1))}</button>`:'<a class="btn next" href="#report">Every step is done. Open the report</a>'}${p.sample?'<small>This is a made-up sample project. Edit anything, or start your own from the Projects menu.</small>':''}${!p.ro&&p.interviews.some(given)?'<small>The interviews and empathy map came with this challenge and are made up. The rest is yours. Talk to real people too, and add what you learn.</small>':''}${kit(p)?'<small>Interview questions are on the <a href="#empathize">Empathize page</a>, and the safety rules are on the <a href="#define">Define page</a>.</small>':''}${TP?cbtn('project','','Comment on the project'):''}${TP?`<small>${p.ro?`This is ${e(p.tname)}’s work. As the instructor you can read it and comment, but not change it.`:`${p.personal?`Saved in your account. Sign in on any computer to open it.${p.instructor?'':' Only you can see it.'}`:`Shared with ${e(p.tname)}. Everyone on the team can edit it.`}${p.instructor?` ${e(p.instructor)} can read it and comment.`:''}`}</small>`:''}</div>
-  <div class="wall">${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
-  ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 600 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
+  <div class="wall"><a class="phase ch" href="#challenge" style="--c:${CH.c};--r:${CH.r}"><b>${CH.t}</b><span>${CH.q}</span><i>${p.info.length?plural(p.info.length,'item')+' added':p.ro?'Nothing added':'Add information'}</i></a>${PH.map(h=>{const n=h.ck.map(c=>c[2](p)),k=n.filter(Boolean).length;return `<a class="phase" href="#${h.id}" style="--c:${h.c};--r:${h.r}"><b>${h.t}</b><span>${h.q}</span><i><div class="dots">${n.map((_,i)=>`<u class="${i<k?'on':''}"></u>`).join('')}</div>${k} of ${n.length} steps done</i></a>`}).join('')}</div>
+  ${pairs.length?`<div class="arcs" aria-hidden="true"><svg viewBox="0 0 700 74" preserveAspectRatio="none">${arcs.map(a=>a[0]).join('')}</svg>${arcs.map(a=>a[1]).join('')}</div>`:''}</div></div>
   ${!TP&&p.sample?practice(p):''}<section><div class="wrap"><div class="tool"><div><h2>Where you changed course</h2><p>Design thinking is not a straight line. Each time you go back, note what you learned.</p></div>${goBtn('loops',p.loops.length?'Open the list':'Record one')}</div>
   ${p.loops.length?`<div class="list">${p.loops.map(l=>`<div class="card"><h3>${e(l.from)} back to ${e(l.to)}</h3><p>${e(l.learned)}</p>${l.change?`<p><b>What changed:</b> ${e(l.change)}</p>`:''}</div>`).join('')}</div>`:'<div class="empty"><p>You have not gone back to an earlier phase yet. Most strong projects do.</p></div>'}</div></section>${p.ro||!TP&&p.sample?'':practice(p)}${refs('overview')}`;
 }
+
+// Turns web addresses in text people typed into links. The text is escaped first.
+const linked=s=>e(s).replace(/https?:\/\/(?:(?!&(?:quot|#39|lt|gt);)\S)+/g,m=>{const u=m.replace(/[.,;:!?)\]]+$/,'');return `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>${m.slice(u.length)}`});
+function challengeView(p){
+  const t=T.info,item=x=>{const big=x.text.length>700,words=x.text.split(/\s+/).filter(Boolean).length;
+    return `<div class="card info"><h3>${e(x.title)}</h3>${big?`<p class="long">${e(x.text.slice(0,300).trim())}…</p><details><summary>Read all of it (${plural(words,'word')})</summary><div class="long">${linked(x.text)}</div></details>`:`<div class="long">${linked(x.text)}</div>`}${footer('info',x)}</div>`};
+  return `<div class="head" style="--c:#e6e8f5"><div class="wrap"><div><h1>${CH.t}</h1><p>Read what you have been asked to do, and add anything else you know about it before you start.</p></div></div></div>
+  <section><div class="wrap"><div class="tool"><div><h2>${e(p.name)}</h2><p class="brief">${e(p.challenge)||'No description yet.'}</p></div>${p.ro?'':`<button id="chedit" data-act="pedit" data-id="${e(p.id)}">Edit the description</button>`}</div></div></section>
+  <section><div class="wrap"><div class="tool"><div><h2>${t.t}</h2><p>${t.d} It is kept below the original challenge and does not replace it.</p></div><button id="add-info" class="go" data-act="add" data-k="info">Add information</button></div>
+  ${p.info.length?p.info.map(item).join(''):`<div class="empty"><h3>Nothing added yet</h3><p>${t.how[0]}</p></div>`}</div></section>
+  ${canSave?`<section id="download" class="noprint"><div class="wrap"><div class="tool" style="margin:0"><div><h2>Download the challenge</h2><p>A Word document with the challenge and everything added to it.</p></div><button id="word" data-act="word" data-h="challenge">Download Challenge (Word)</button></div></div></section>`:''}<section class="noprint"><div class="wrap row steps"><a class="push" href="#empathize"><b>Continue to Empathize</b></a></div></section>`}
 
 function footer(k,x,extra=''){return `<div class="foot">${extra}<span>${e(x.by)}</span><span class="push">${cbtn(k,x.id)}<button id="ed-${e(x.id)}" class="text" data-act="edit" data-k="${k}" data-id="${e(x.id)}" aria-label="Edit ${T[k].one}">Edit</button></span></div>`}
 /* Comments: one thread per card, phase or project. A thread is open until someone marks it done. */
@@ -627,7 +648,7 @@ function phase(h,p){
   const k=h.tools.includes(tabs[h.id])?tabs[h.id]:h.tools[0],i=PH.indexOf(h),nx=PH[i+1];
   return `<div class="head" style="--c:${h.c}"><div class="wrap"><div><h1>${h.t}</h1><p>${h.d}</p></div><div><h3 style="margin-bottom:8px">Before you move on</h3><ul class="checks">${h.ck.map(c=>`<li>${tick(c[2](p))}<span>${c[0]}</span></li>`).join('')}</ul></div></div></div>
   <section><div class="wrap"><div class="tabs">${h.tools.map(t=>`<button id="tab-${t}" data-act="tool" data-k="${t}" aria-pressed="${t===k}">${T[t].t}</button>`).join('')}<span class="push">${cbtn('phase',h.id,'Comment on this phase')}</span></div>${toolView(k,p,h)}</div></section>
-  ${kitView(h.id,p)}${canSave?`<section id="download" class="noprint"><div class="wrap"><div class="tool" style="margin:0"><div><h2>Download this phase</h2><p>A Word document with everything recorded in ${h.t}, and the references below.</p></div><button id="word" data-act="word" data-h="${h.id}">Download ${h.t} (Word)</button></div></div></section>`:''}${refs(h.id,p)}<section class="noprint"><div class="wrap row steps">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:''}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
+  ${kitView(h.id,p)}${canSave?`<section id="download" class="noprint"><div class="wrap"><div class="tool" style="margin:0"><div><h2>Download this phase</h2><p>A Word document with everything recorded in ${h.t}, and the references below.</p></div><button id="word" data-act="word" data-h="${h.id}">Download ${h.t} (Word)</button></div></div></section>`:''}${refs(h.id,p)}<section class="noprint"><div class="wrap row steps">${i?`<a href="#${PH[i-1].id}">Back to ${PH[i-1].t}</a>`:'<a href="#challenge">Back to Challenge</a>'}<a class="push" href="#${nx?nx.id:'report'}"><b>${nx?'Continue to '+nx.t:'Open the report'}</b></a></div></section>`;
 }
 function gaps(p){const g=[];
   const add=(n,one,many)=>n&&g.push(n+' '+(n===1?one:many));
@@ -647,7 +668,7 @@ function trace(p){
 function report(p){
   const none='<p>Nothing recorded yet.</p>',tbl=(h,r)=>r.length?`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${r.map(c=>`<tr>${c.map(x=>`<td>${e(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:none;
   const ul=a=>a.length?`<ul>${a.map(x=>`<li>${x}</li>`).join('')}</ul>`:none,c=concepts(p),ch=find(p.ideas,p.chosen),base=find(c,p.datum)||c[0];
-  return `<h1>${e(p.name)}</h1><p style="margin-top:12px">${e(p.challenge)}</p><p>Team: ${e(p.team.join(', '))}</p>
+  return `<h1>${e(p.name)}</h1><p style="margin-top:12px">${e(p.challenge)}</p>${p.info.length?`<p>Added to the challenge: ${e(p.info.map(x=>x.title).join('; '))}</p>`:''}<p>Team: ${e(p.team.join(', '))}</p>
   <h2>Users and needs</h2>${ul(p.interviews.map(i=>`<b>${e(i.who)}.</b> ${i.quote?'“'+e(i.quote)+'” ':''}${e(i.saw)}`))}
   <h3>Needs</h3>${ul(p.needs.map(n=>`${e(sentence(n))}. Evidence: ${e(links(p.interviews,n.evidence).map(i=>i.who).join('; ')||'none linked')}.`))}
   <h2>Requirements</h2>${tbl(['Requirement','Measured by','Target','Priority','Latest result'],p.reqs.map(r=>{const t=latest(p,r.id);return[r.name,r.metric,r.target,r.priority,t?t.verdict+(t.result?': '+t.result:''):'Not tested']}))}
@@ -671,12 +692,12 @@ function draw(){
   const inClass=r==='class'||r==='admin';document.querySelector('nav').hidden=inClass;$('projects').textContent=inClass?'Projects':'Projects: '+p.name;$('projects').setAttribute('aria-label',inClass?'Projects':'Projects. Current project: '+p.name);
   $('undo').disabled=!(TP?tundo:undo).length;
   $('me').innerHTML=p.team.map(t=>`<option ${t===me()?'selected':''}>${e(t)}</option>`).join('');
-  $('nav').innerHTML=[['overview','Challenge'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===r?'aria-current="page"':''}>${n[1]}</a>`).join('');
-  $('main').innerHTML=r==='admin'?adminView():inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
+  $('nav').innerHTML=[['overview','Challenge'],...PH.map(h=>[h.id,h.t]),['trace','Trace'],['report','Report'],...(talks()?[['comments','Comments'+(n=>n?` (${n})`:'')(new Set(p.comments.filter(c=>!c.done).map(c=>c.kind+'\n'+c.target)).size)]]:[])].map(n=>`<a id="nav-${n[0]}" href="#${n[0]}" ${n[0]===(r==='challenge'?'overview':r)?'aria-current="page"':''}>${n[1]}</a>`).join('');
+  $('main').innerHTML=r==='admin'?adminView():inClass?classView(location.hash.slice(7)):r==='comments'?comments():r==='overview'?home(p):r==='challenge'?challengeView(p):r==='trace'?trace(p):r==='report'?reportView(p):phase(PH.find(h=>h.id===r),p);
   if(p.ro&&!inClass){for(const b of $('main').querySelectorAll('[data-act=add],[data-act=edit]'))b.remove();for(const b of $('main').querySelectorAll('[data-act=vote],[data-act=choose],[data-set],[data-cell]'))b.disabled=true}
   if(f&&!dlg.open)$(f)?.focus({preventScroll:true});
 }
-function open(k){const h=PH.find(x=>x.tools.includes(k));tabs[h.id]=k;if(route()===h.id)draw();else location.hash=h.id}
+function open(k){if(k==='info'){location.hash='challenge';return}const h=PH.find(x=>x.tools.includes(k));tabs[h.id]=k;if(route()===h.id)draw();else location.hash=h.id}
 
 /* ---------- Dialogs ---------- */
 const dlg=$('dlg');let form=null,opener='';
@@ -688,7 +709,8 @@ function field([k,l,ty='text',o,req],v,p){
   const opt=(val,txt)=>`<option value="${e(val)}" ${val===v?'selected':''}>${e(txt)}</option>`;
   if(ty==='refs'){const l2=p[o];return `<fieldset><legend>${l}</legend>${l2.length?l2.map((x,i)=>`<label><input type="checkbox" id="${id}-${i}" name="${k}" value="${e(x.id)}" ${(v||[]).includes(x.id)?'checked':''}><span>${e(label(o,x))}</span></label>`).join(''):`<p class="soft">Nothing to link yet. Add entries under ${T[o].t} first.</p>`}</fieldset>`}
   let c;
-  if(ty===area)c=`<textarea ${a} maxlength="4000">${e(v)}</textarea>`;
+  if(ty==='long')c=`<textarea ${a} rows="9">${e(v)}</textarea>`;
+  else if(ty===area)c=`<textarea ${a} maxlength="4000">${e(v)}</textarea>`;
   else if(ty==='select')c=`<select ${a}>${o.map(x=>opt(x,x)).join('')}</select>`;
   else if(ty==='ref')c=`<select ${a}>${opt('',p[o].length?'Choose one':'Nothing to link yet')}${p[o].map(x=>opt(x.id,label(o,x))).join('')}</select>`;
   else if(ty==='member')c=`<select ${a}>${opt('','Nobody yet')}${[...new Set([...p.team,...(v?[v]:[])])].map(x=>opt(x,x)).join('')}</select>`;
@@ -705,7 +727,7 @@ function openForm(f,v,msg){
   if(f.id&&!x&&!v)return;
   if(TP&&f.k&&f.id)f.base=x?JSON.stringify(dataOf(f.k,x)):'';
   v=v||(x?(f.k?x:{...x,team:x.team.join('\n')}):{date:day(),group:f.g,...(f.k?{}:{name:'',challenge:'',team:''})});
-  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':f.tid&&!C.team(f.tid)?.personal?'New project for '+e(C.team(f.tid)?.name):'New project'}</h2>${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" ${msg?"":"hidden"}>${e(msg)}</p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
+  show(`<form id="form"><h2 id="dt">${f.k?(x?'Edit ':'New ')+T[f.k].one:x?'Project details':f.tid&&!C.team(f.tid)?.personal?'New project for '+e(C.team(f.tid)?.name):'New project'}</h2>${f.k==='info'?`<label for="infofile">Fill this in from a file<small>Word (.docx), PDF or text, up to 10 MB. Its text is added below, where you can check it. Pictures are left out.</small><input id="infofile" type="file" accept=".docx,.pdf,.txt,.md,.csv"></label><p id="inforead" role="status" hidden></p>`:''}${fs.map(a=>field(a,v[a[0]],p)).join('')}<p id="ferr" class="gap" role="alert" ${msg?"":"hidden"}>${e(msg)}</p><div class="row"><button class="go">Save</button><button type="button" data-act="close">Cancel</button>${x&&f.k?'<button type="button" class="text push" data-act="del">Delete</button>':''}</div></form>`);
   form=f;
 }
 function values(){const o={},d=new FormData($('form'));for(const[k,,ty]of fieldsOf(form))o[k]=ty==='refs'?d.getAll(k):String(d.get(k)??'').trim();return o}
@@ -714,6 +736,7 @@ document.addEventListener('submit',ev=>{
   const o=values(),f=form,fail=m=>{$('ferr').textContent=m;$('ferr').hidden=false};
   const need=fieldsOf(f).find(a=>a[4]&&!o[a[0]]);
   if(need)return fail('Fill in "'+need[1]+'" to save.');
+  if(f.k==='info'&&o.text.length>LONG)return fail(`This is ${o.text.length.toLocaleString()} characters long, and one item holds ${LONG.toLocaleString()}. Remove some of it, or split it into two items.`);
   if(f.k==='loops'&&PN.indexOf(o.from)<=PN.indexOf(o.to))return fail('Choose an earlier phase to go back to.');
   if(f.base!==undefined&&TP){const x=find(TP[f.k],f.id),now=x?JSON.stringify(dataOf(f.k,x)):'';
     if(now!==f.base){f.base=now;return fail(x?mate()+' changed this card while you were editing. Save again to replace that version, or cancel to keep it.':mate()+' deleted this card while you were editing. Save again to bring it back, or cancel.')}}
@@ -857,6 +880,46 @@ const upload=t=>act(t.closest('.stackd'),async()=>{
   finally{t.disabled=false;t.value='';if(box.isConnected)box.textContent=''}});
 function viewImage(id,pic){const x=find(TP?.ideas||[],id);if(!x)return;const s=C.pic(pic);
   show(`<div class="stackd"><h2 id="dt">Image ${x.pics.indexOf(pic)+1} of ${x.pics.length}</h2><p>${e(x.text)}</p>${s.url?`<img class="big" src="${s.url}" alt="Image for: ${e(x.text)}">`:'<p>This image is not available. Check your connection and try again.</p>'}<div class="row"><button data-act="close">Close</button>${TP.ro?'':`<button class="text push" data-act="picdrop" data-id="${e(id)}" data-n="${e(pic)}">Remove</button>`}</div></div>`)}
+/* ---------- Reading text out of a file. It happens in the browser: the file itself is not sent or kept. ---------- */
+const tidy=s=>s.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufeff\ufffe\uffff]/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+async function docxText(buf){
+  const b=new Uint8Array(buf),d=new DataView(buf),bad=()=>new Error('That Word file can’t be read. Open it in Word, then copy the text and paste it below.');let i=b.length-22;
+  while(i>=0&&d.getUint32(i,true)!==0x06054b50)i--;if(i<0)throw bad();
+  let at=d.getUint32(i+16,true),xml=null;
+  for(let n=d.getUint16(i+10,true);n--&&at+46<=b.length&&d.getUint32(at,true)===0x02014b50;){
+    const len=d.getUint16(at+28,true),name=new TextDecoder().decode(b.subarray(at+46,at+46+len));
+    if(name==='word/document.xml'){const m=d.getUint16(at+10,true),size=d.getUint32(at+20,true),h=d.getUint32(at+42,true),s=h+30+d.getUint16(h+26,true)+d.getUint16(h+28,true),raw=b.subarray(s,s+size);
+      if(!m)xml=raw;else if(m===8&&window.DecompressionStream){const r=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(),out=[];let t=0;
+        for(;;){const{done,value}=await r.read();if(done)break;t+=value.length;if(t>5e7){r.cancel();throw new Error('That Word file is too large to read.')}out.push(value)}xml=new Uint8Array(await new Blob(out).arrayBuffer())}break}
+    at+=46+len+d.getUint16(at+30,true)+d.getUint16(at+32,true)}
+  if(!xml)throw bad();const doc=new DOMParser().parseFromString(new TextDecoder().decode(xml),'text/xml');if(doc.querySelector('parsererror'))throw bad();
+  const walk=n=>{let s='';for(const c of n.children){const k=c.localName;s+=k==='t'?c.textContent:k==='tab'?'\t':k==='br'||k==='cr'?'\n':k==='Fallback'||k==='pPr'||k==='rPr'?'':k==='p'?walk(c)+'\n':k==='tr'?[...c.children].filter(x=>x.localName==='tc').map(x=>walk(x).trim().replace(/\n+/g,' ')).join(' | ')+'\n':walk(c)}return s};
+  return walk(doc.documentElement)}
+let pdfjs=null;
+async function pdfText(buf){
+  const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/';
+  pdfjs||=(async()=>{const part=async(f,integrity)=>{const r=await fetch(base+'legacy/build/'+f,{integrity});if(!r.ok)throw new Error('offline');return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'text/javascript'}))};
+    const[a,w]=await Promise.all([part('pdf.min.mjs','sha384-8Nzt4NtLKsO5Ksqwrdc+JzLh0297H8590bi0lcBPKcMRxReio/DNZsRsiBMZydqe'),part('pdf.worker.min.mjs','sha384-h2OX4gf3I6e1sZFfB/7wpAKzqaygzUba1e7GWT5x1gZqWrNDRIrSERQHlEFPSfu+')]);
+    const m=await import(a);m.GlobalWorkerOptions.workerSrc=w;return m})();
+  let lib;try{lib=await pdfjs}catch{pdfjs=null;throw new Error('The PDF reader could not load. Check your connection, or copy the text and paste it below.')}
+  const job=lib.getDocument({data:new Uint8Array(buf),cMapUrl:base+'cmaps/',cMapPacked:true,isEvalSupported:false});
+  try{const pdf=await job.promise;let s='';
+    for(let i=1;i<=pdf.numPages&&s.length<=LONG*3;i++){const c=await(await pdf.getPage(i)).getTextContent();s+=c.items.map(x=>(x.str||'')+(x.hasEOL?'\n':'')).join('')+'\n\n'}return s}
+  catch(x){throw new Error(x?.name==='PasswordException'?'That PDF has a password. Open it, then copy the text and paste it below.':'That PDF can’t be read. Open it, then copy the text and paste it below.')}
+  finally{job.destroy()}}
+async function readFile(f){
+  const k=(/\.([a-z0-9]+)$/i.exec(f.name)||[])[1]?.toLowerCase();
+  if(f.size>10485760)throw new Error('That file is over 10 MB. Copy the part you need and paste it below.');
+  if(!['docx','pdf','txt','md','csv'].includes(k))throw new Error(k==='doc'?'That is an older Word file. Save it as .docx first, or paste the text below.':'Choose a Word (.docx), PDF or text file, or paste the text below.');
+  const s=tidy(k==='docx'?await docxText(await f.arrayBuffer()):k==='pdf'?await pdfText(await f.arrayBuffer()):await f.text());
+  if(!s)throw new Error(k==='pdf'?'No text was found in that PDF. It may be a scan or a picture. Type or paste what you need below.':'No text was found in that file.');
+  return s}
+async function infoFile(t){
+  const f=t.files[0],fm=t.form,note=$('inforead'),out=$('ferr'),bs=[...fm.querySelectorAll('button.go')];out.hidden=true;note.hidden=false;note.textContent='Reading the file…';t.disabled=true;bs.forEach(b=>b.disabled=true);
+  try{const s=await readFile(f);if(!fm.isConnected)return;const x=$('f-text'),had=x.value.trim();x.value=had?had+'\n\n'+s:s;if(!$('f-title').value.trim())$('f-title').value=f.name.replace(/\.[a-z0-9]+$/i,'').slice(0,200);
+    note.textContent=had?'The text was added after what you already had. Check it, then save.':'Check the text below, then save.'}
+  catch(x){if(!fm.isConnected)return;note.hidden=true;out.textContent=x.message;out.hidden=false;out.scrollIntoView({block:'nearest'})}
+  finally{t.disabled=false;t.value='';bs.forEach(b=>b.disabled=false)}}
 let clash=[];
 const mate=()=>TP?.personal?'Another of your devices':'A teammate';
 function nextClash(){
@@ -926,7 +989,7 @@ async function loadPics(p){const m=new Map();
 function phaseDoc(h,p,pics=new Map()){
   const media=[...pics.keys()],drawing=(id,alt)=>{const{w,h:t}=pics.get(id),k=Math.min(2834640/w,2377440/t),n=media.indexOf(id)+1,size=`cx="${Math.round(w*k)}" cy="${Math.round(t*k)}"`,A='http://schemas.openxmlformats.org/drawingml/2006/';
     return `<w:r><w:drawing><wp:inline xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}" descr="${wx(alt)}"/><a:graphic xmlns:a="${A}main"><a:graphicData uri="${A}picture"><pic:pic xmlns:pic="${A}picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
-  const wide=!['empathize','prototype'].includes(h.id),W0=wide?13680:10080,none=wt('Nothing recorded yet.');
+  const wide=!['challenge','empathize','prototype'].includes(h.id),W0=wide?13680:10080,none=wt('Nothing recorded yet.');
   // Columns are [heading, share of the width]. A cell is text, or {x: ready-made paragraphs, m: 'restart' or 'continue' to merge down}.
   const table=(cols,rows,fill=1)=>{
     const sum=cols.reduce((s,c)=>s+c[1],0),w=cols.map(c=>Math.floor(c[1]/sum*W0)),shade=`<w:shd w:val="clear" w:color="auto" w:fill="${h.c.slice(1)}"/>`;
@@ -936,6 +999,7 @@ function phaseDoc(h,p,pics=new Map()){
   const grid=(k,l)=>{const q=T[k].board.map(g=>({x:wt(g,'Heading2')+(l.filter(x=>x.group===g).map(x=>wt(x.text,'ListBullet')).join('')||wt('Nothing recorded yet.'))}));return wt(T[k].t,'Heading1')+table([['',1],['',1]],[[q[0],q[1]],[q[2],q[3]]],0)};
   const old=(a,b)=>a.date.localeCompare(b.date),nm=(l,id)=>find(l,id),usd=n=>'$'+n.toFixed(2);
   const body={
+    challenge:()=>wt(T.info.t,'Heading1')+(p.info.map(x=>wt(x.title,'Heading2')+x.text.split(/\n+/).map(s=>wt(s)).join('')).join('')||none),
     empathize:()=>wt('Interviews','Heading1')+(p.interviews.map(i=>wt(i.who,'Heading2')+[['Setting',i.setting],['Quote',i.quote&&'“'+i.quote+'”'],['What we noticed',i.saw]].filter(x=>x[1]).map(x=>wl(...x)).join('')).join('')||none)+grid('empathy',p.empathy),
     define:()=>part('Needs',p.needs.map((n,i)=>['N'+(i+1),sentence(n),n.hmw,links(p.interviews,n.evidence).map(x=>x.who).join('; ')||'None linked yet']),[['No.',.6],['Need',4],['How might we',3],['Evidence',3]])
       +part('Needs to requirements',pairs(p).flatMap(({no,n,rs})=>{const first=[no,n?sentence(n):'No need linked'];
@@ -962,7 +1026,7 @@ function phaseDoc(h,p,pics=new Map()){
   }[h.id]()+(k=>!k?'':h.id==='empathize'?wt('Interview questions','Heading1')+wt('Before you start','Heading2')+k.tips.map(t=>wt(t,'ListBullet')).join('')+k.ask.map(([g,l])=>wt(g,'Heading2')+l.map(q=>wt(q,'ListBullet')).join('')).join('')
     :h.id==='define'?part('Safety rules this helmet must meet',k.rules,[['The helmet must…',2.6],['Measured by',4],['Target',3.4]],'NewPage')+wt('Where you plan to sell it','Heading2')+k.places.map(x=>wl(...x)).join('')+wt(RULENOTE):'')(kit(p));
   const urls=[],made=p.sample?'This is a demonstration project. Its people, quotes and results are made up.':h.id==='empathize'&&p.interviews.some(given)?'The interviews and empathy map notes supplied with this challenge are made up.':'';
-  const cites=credits(h.id,p).map(([what,c])=>{const[t,u]=CITE[c];if(u)urls.push(u);
+  const cites=(REFS[h.id]?credits(h.id,p):[]).map(([what,c])=>{const[t,u]=CITE[c];if(u)urls.push(u);
     return wp(wr(what+'. ',BOLD)+t.split(/<\/?i>/).map((s,i)=>s&&wr(s,i%2?'<w:i/>':'')).join('')+(u?wr(' ')+`<w:hyperlink r:id="link${urls.length}">${wr(u,'<w:color w:val="0B57A4"/><w:u w:val="single"/>')}</w:hyperlink>`:''),'ListBullet')}).join('');
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',OD='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',PK='http://schemas.openxmlformats.org/package/2006/',WM='application/vnd.openxmlformats-officedocument.wordprocessingml.';
   const st=(id,name,pp,rp,more='')=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${more}<w:qFormat/><w:pPr>${pp}</w:pPr><w:rPr>${rp}</w:rPr></w:style>`,sz=n=>`<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`,nx='<w:next w:val="Normal"/>';
@@ -977,7 +1041,7 @@ function phaseDoc(h,p,pics=new Map()){
     ['word/styles.xml',X+`<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${sz(22)}<w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
 ${st('Title','Title','<w:spacing w:after="60"/>',BOLD+sz(44),nx)}${st('Heading1','heading 1','<w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/>',BOLD+sz(30),nx)}${st('Heading2','heading 2','<w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="1"/>',BOLD+sz(24),nx)}${st('NewPage','Heading 1 new page','<w:pageBreakBefore/>','',nx).replace('"Normal"/>','"Heading1"/>')}${st('After','After table','<w:spacing w:before="120"/>','')}${st('ListBullet','List Bullet','<w:numPr><w:numId w:val="1"/></w:numPr><w:spacing w:after="60"/>','')}${st('Footer','footer','<w:spacing w:after="0"/>','<w:color w:val="595959"/>'+sz(18))}
 <w:style w:type="table" w:styleId="Grid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr>${sz(20)}</w:rPr><w:tblPr><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="808080"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`],
-    ['word/document.xml',X+`<w:document ${NS}><w:body>${wt(p.name,'Title')}${wp(wr(h.t+' phase',BOLD+sz(26)))}${p.challenge?wl('Challenge',p.challenge):''}${wl('Team',p.team.join(', '))}${wl('Downloaded',nice(day()))}${made?wp(wr(made,'<w:i/>')):''}${body}${wt('References for the methods','Heading1')}${cites}${NOTE[h.id]?wt(NOTE[h.id]):''}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz ${wide?'w:w="15840" w:h="12240" w:orient="landscape"':'w:w="12240" w:h="15840"'}/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>`]])}
+    ['word/document.xml',X+`<w:document ${NS}><w:body>${wt(p.name,'Title')}${wp(wr(h===CH?h.t:h.t+' phase',BOLD+sz(26)))}${p.challenge?wl('Challenge',p.challenge):''}${wl('Team',p.team.join(', '))}${wl('Downloaded',nice(day()))}${made?wp(wr(made,'<w:i/>')):''}${body}${cites?wt('References for the methods','Heading1')+cites:''}${NOTE[h.id]?wt(NOTE[h.id]):''}<w:sectPr><w:footerReference w:type="default" r:id="rId3"/><w:pgSz ${wide?'w:w="15840" w:h="12240" w:orient="landscape"':'w:w="12240" w:h="15840"'}/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="540" w:footer="540" w:gutter="0"/></w:sectPr></w:body></w:document>`]])}
 
 /* ---------- Events ---------- */
 const ACT={
@@ -1001,13 +1065,14 @@ const ACT={
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
   pcopy:()=>copy(JSON.stringify(cur())),pimport:()=>importText($('paste').value),
   copyr:()=>copy($('rep').innerText,report(cur())),
-  async word(d){const p=cur(),h=PH.find(x=>x.id===d.h),has=TP&&h.id==='ideate'&&p.ideas.some(x=>x.pics.length);if(has)toast('Preparing the document…');saveFile(slug(p)+'-'+h.id+'.docx',phaseDoc(h,p,has?await loadPics(p):undefined),DOCX)},
+  async word(d){const p=cur(),h=[CH,...PH].find(x=>x.id===d.h),has=TP&&h.id==='ideate'&&p.ideas.some(x=>x.pics.length);if(has)toast('Preparing the document…');saveFile(slug(p)+'-'+h.id+'.docx',phaseDoc(h,p,has?await loadPics(p):undefined),DOCX)},
   saver:()=>saveFile(slug(cur())+'-report.html',`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(cur().name)}</title><style>body{font:16px/1.5 sans-serif;max-width:800px;margin:40px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}</style></head><body>${report(cur())}</body></html>`,'text/html')
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)(ACT[b.dataset.act]||TEAM_ACT[b.dataset.act])?.(b.dataset,b)});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='me'){db.me=t.value;save();draw()}
   else if(t.id==='picfile'&&t.files.length)upload(t);
+  else if(t.id==='infofile'&&t.files[0])infoFile(t);
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
   else if(t.dataset.cell)change(()=>{const p=cur();if(t.value==='')delete p.pugh[t.dataset.cell];else p.pugh[t.dataset.cell]=+t.value});
   else if(t.dataset.set)change(()=>{cur()[t.dataset.set]=t.value})});
