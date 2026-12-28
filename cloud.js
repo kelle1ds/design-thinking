@@ -1,5 +1,5 @@
 // Accounts, teams and syncing. Knows about the database but nothing about the screens.
-// makeCloud(supabaseClient, ui) where ui has: changed, status, conflict, error, gone, session, recovery.
+// makeCloud(supabaseClient, ui) where ui has: changed, status, conflict, error, gone, session, recovery, picture.
 //
 // How syncing works: every card is one database row. A change shows on screen at once, then
 // waits in a queue and is saved in order. Edits carry the row's version number, so if a
@@ -168,7 +168,7 @@ window.makeCloud = (sb, ui) => {
 
   async function open(pid) {
     close();
-    const p = P = { pid, tid: null, meta: null, rows: new Map(), votes: new Map(), comments: new Map(), live: false, stale: false, tick: 0, ch: null };
+    const p = P = { pid, tid: null, meta: null, rows: new Map(), votes: new Map(), comments: new Map(), pics: new Map(), live: false, stale: false, tick: 0, ch: null };
     const turn = ++opening;
     try { await refetch(); } catch (e) { if (P === p) close(); throw e; }
     if (P !== p || turn !== opening || !p.meta) return false;
@@ -179,9 +179,41 @@ window.makeCloud = (sb, ui) => {
       .on('postgres_changes', { ...f, table: 'comments', filter: mine }, x => onComment(p, x.new))
       .on('postgres_changes', { ...f, table: 'projects', filter: `id=eq.${pid}` }, x => onMeta(p, x.new))
       .subscribe(st => { p.live = st === 'SUBSCRIBED'; if (p.live && P === p) refetch().catch(() => {}); });
+    if (team(p.tid)?.mine) sweep(p).catch(() => {});
     return true;
   }
-  function close() { const p = P; P = null; opening++; if (p?.ch) sb.removeChannel(p.ch); }
+  function close() { const p = P; P = null; opening++; if (p?.ch) sb.removeChannel(p.ch); if (p) for (const x of p.pics.values()) if (x.url) URL.revokeObjectURL(x.url); }
+
+  /* ---------- Images on idea cards ---------- */
+  // A card holds image ids. The files are in private storage, and are fetched the first time they are shown.
+  const files = () => sb.storage.from('sketches'), at = (p, id) => `${p.pid}/${id}.jpg`;
+  function keep(p, id, blob) { const x = { blob, url: URL.createObjectURL(blob) }; p.pics.set(id, x); return x; }
+  function pic(id) {
+    const p = P, have = p?.pics.get(id);
+    if (!p || have && !(have.bad && Date.now() - have.bad > 15000)) return have || {};
+    const x = { ready: ok(files().download(at(p, id))).then(b => { if (P === p) { keep(p, id, b); ui.picture(id); } return b; }, () => { x.bad = Date.now(); if (P === p) ui.picture(id); return null; }) };
+    p.pics.set(id, x); return x;
+  }
+  async function addPic(blob) {
+    const p = P, id = crypto.randomUUID();
+    try { await ok(files().upload(at(p, id), blob, { contentType: 'image/jpeg', cacheControl: '604800', upsert: false })); }
+    catch (e) {
+      if (/fetch|network|load failed/i.test(e.message)) throw e;
+      if (/bucket not found/i.test(e.message)) throw new Error('Images are not set up on this site yet.');
+      throw new Error('The image was not saved. The project may have reached its limit of 100 images, or you may no longer be on this team.');
+    }
+    if (P !== p) throw new Error('You left the project before the image was saved.');
+    keep(p, id, blob); return id;
+  }
+  // Removing an image from a card leaves the file for a while, so undo works. Files no card uses are
+  // cleared when the project is opened, but only after a full day without changes to any idea.
+  async function sweep(p) {
+    const day = Date.now() - 864e5, ideas = [...p.rows.values()].filter(r => r.kind === 'ideas');
+    if (ideas.some(r => !(Date.parse(r.updated_at) < day))) return;
+    const used = new Set(ideas.filter(r => !r.deleted).flatMap(r => r.data.pics || []).map(id => at(p, id)));
+    const old = (await ok(files().list(p.pid, { limit: 1000 }))).filter(f => Date.parse(f.created_at) < day).map(f => p.pid + '/' + f.name).filter(n => !used.has(n));
+    if (old.length && P === p && !busy(p) && !p.stale) await ok(files().remove(old));
+  }
 
   // If live updates drop out, check for changes every 20 seconds instead.
   setInterval(() => { if (P && !P.live && !document.hidden) refetch().catch(() => {}); }, 20000);
@@ -263,7 +295,8 @@ window.makeCloud = (sb, ui) => {
   sb.auth.onAuthStateChange((ev, s) => setTimeout(() => { setUser(s?.user); if (ev === 'PASSWORD_RECOVERY') ui.recovery(); }, 0));
 
   return {
-    S, project, open, close, push, refetch, loadTeams, friendly, team, classData,
+    S, project, open, close, push, refetch, loadTeams, friendly, team, classData, pic, addPic,
+    async picBlob(id) { const x = pic(id); return x.blob || await x.ready || null; },
     // Comments are saved straight away rather than queued, so a problem shows beside what you typed.
     async comment(kind, target, body) {
       const p = P, [c] = await ok(sb.from('comments').insert({ id: crypto.randomUUID(), project_id: p.pid, kind, target, body }).select());

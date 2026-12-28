@@ -118,6 +118,7 @@ details ol,details ul{padding:0 0 14px 20px;max-width:72ch}
 .note small,.note .foot{color:#33343f}
 .note button{background:none;border-color:transparent;color:var(--note);padding-inline:7px}
 @media(hover:hover){.note button:hover{border-color:var(--note)}}
+.note .pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin-top:8px}.note .pics button{padding:0;background:#fff;height:88px;overflow:hidden;border:1px solid #0003}.note .pics button:only-child{height:170px}.pics img{width:100%;height:100%;object-fit:contain;display:block}.pics span{font-size:13px;padding:4px}.big{display:block;max-width:100%;max-height:65dvh;margin:auto;background:#fff;border:1px solid var(--line)}
 .note button[aria-pressed=true]{background:var(--note);color:#fff}
 .tag{display:inline-block;align-self:start;justify-self:start;padding:1px 9px;border-radius:5px;border:1.5px solid currentColor;font-size:14px;font-weight:600}
 .met{color:var(--ok)}.miss{color:var(--pink)}
@@ -237,7 +238,7 @@ const T={
   h:x=>x.name,tag:x=>[x.priority],b:(x,p)=>[['Measured by',x.metric],['Target',x.target],['Answers',links(p.needs,x.needs).map(sentence).join('; ')||'No need linked yet']]},
  n2r:{t:'Needs to requirements',d:'Every need beside the requirements that answer it. The table fills itself in from your needs and requirements.'},
  ideas:{t:'Idea wall',one:'idea',d:'Everyone adds ideas, then votes. Mark the strongest as concepts to compare them.',
-  how:['Set ten minutes and aim for ten ideas each.','No criticism while the ideas are coming.','Vote last. Then edit the strongest ideas and set them to "Concept".'],
+  how:['Set ten minutes and aim for ten ideas each.','Sketch on paper, take a photo, then choose Add image on the idea. Images work in online projects.','No criticism while the ideas are coming.','Vote last. Then edit the strongest ideas and set them to "Concept".'],
   f:[['text','Idea',area,'',1],['stage','Stage','select',['Idea','Concept']],['need','Need it answers','ref','needs']]},
  pugh:{t:'Concept comparison',d:'A Pugh matrix. Score each concept as better, same or worse than a baseline on every requirement.'},
  protos:{t:'Prototype plan',one:'prototype',d:'Start with the question, then choose the cheapest build that can answer it.',
@@ -283,6 +284,7 @@ const score=(p,c)=>p.reqs.reduce((s,r)=>s+(p.pugh[r.id+'|'+c.id]||0)*W[r.priorit
 const label=(k,x)=>k==='needs'?sentence(x):k==='interviews'?x.who:k==='ideas'?x.text:x.name;
 
 /* ---------- Data ---------- */
+const PICS=3;   // images on one idea
 function clean(o){
   const s=v=>typeof v==='string'||typeof v==='number'?String(v):'',a=v=>Array.isArray(v)?v.map(s).filter(Boolean):[];
   const p={id:s(o.id)||uid(),name:s(o.name)||'Untitled project',challenge:s(o.challenge),team:a(o.team),sample:!!o.sample,datum:s(o.datum),chosen:s(o.chosen),why:s(o.why),pugh:{}};
@@ -291,7 +293,7 @@ function clean(o){
   for(const k of LISTS)p[k]=(Array.isArray(o[k])?o[k]:[]).filter(x=>x&&typeof x==='object').map(x=>{
     const r={id:s(x.id)||uid(),by:s(x.by)};
     for(const[f,,ty,op]of T[k].f){r[f]=ty==='refs'?a(x[f]):s(x[f]);if(ty==='select'&&!op.includes(r[f]))r[f]=op[0]}
-    if(k==='ideas')r.votes=[...new Set(a(x.votes))];
+    if(k==='ideas'){r.votes=[...new Set(a(x.votes))];r.pics=[...new Set(a(x.pics))].filter(v=>/^[0-9a-f-]{36}$/.test(v)).slice(0,PICS)}
     return r});
   return p;
 }
@@ -420,7 +422,7 @@ let db,tabs={},undo=[],stored=true;
 let C=null,TP=null,tundo=[],later=false;   // C: accounts and syncing. TP: the open team project, if any.
 const local=()=>find(db.projects,db.cur)||db.projects[0];
 const cur=()=>TP||local();
-const dataOf=(k,x)=>Object.fromEntries(T[k].f.map(f=>[f[0],x[f[0]]]));
+const dataOf=(k,x)=>({...Object.fromEntries(T[k].f.map(f=>[f[0],x[f[0]]])),...(k==='ideas'&&x.pics?.length?{pics:x.pics}:{})});
 function rebuild(){const r=C?.project();TP=r?Object.assign(clean(r.raw),{tid:r.tid,tname:r.tname,personal:r.personal,ro:r.ro,className:r.className,instructor:r.instructor,comments:r.comments}):null}
 // A flat picture of a project, one line per card, so we can see exactly what an action changed.
 function snap(p){const m=new Map(),u=C?.S.user?.id;
@@ -529,9 +531,12 @@ function classView(id){
   ${cls.err?`<p class="gap" role="alert" style="margin-top:18px">${e(cls.err)}</p>`:''}
   ${k.teams.length?`<div class="scroll" style="margin-top:22px"><table class="class"><thead><tr><th scope="col">Team</th><th scope="col">Project</th>${PH.map(h=>`<th scope="col">${h.t}</th>`).join('')}<th scope="col">Last change</th><th scope="col">Open comments</th><th scope="col"><span class="soft">Class</span></th></tr></thead><tbody>${k.teams.map(t=>{const l=(cls.rows||[]).filter(r=>r.tid===t.id);return l.length?l.map(r=>row(t,r)).join(''):row(t)}).join('')}</tbody></table></div><p class="soft" style="margin-top:14px">Phase columns count finished checklist steps. The number after each name is how many cards that person added. It says nothing about quality, or work done outside the app.</p>`:'<div class="empty" style="margin-top:22px"><h3>No teams yet</h3><p>Teams appear here when their leader enters the class code.</p></div>'}</div></section>`}
 const day2=ms=>{const d=new Date(ms);return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+// Images on an idea. They live in private storage, so each one is fetched and then dropped into place.
+const picIn=id=>{const s=C.pic(id);return s.url?`<img src="${s.url}" alt="">`:`<span>${s.bad?'Image not available':'Loading image…'}</span>`};
+const pictures=(x,p)=>`${x.pics.length?`<div class="pics">${x.pics.map((id,i)=>`<button id="pi-${e(id)}" data-act="pic" data-id="${e(x.id)}" data-n="${e(id)}" data-pic="${e(id)}" aria-label="Open image ${i+1} of ${x.pics.length} for: ${e(x.text)}">${picIn(id)}</button>`).join('')}</div>`:''}${!p.ro&&x.pics.length<PICS?`<div><button id="pa-${e(x.id)}" class="text" data-act="picadd" data-id="${e(x.id)}" aria-label="Add an image to: ${e(x.text)}">Add image</button></div>`:''}`;
 function note(k,x,c,p){
   const n=k==='ideas'&&find(p.needs,x.need),on=k==='ideas'&&x.votes.includes(myKey());
-  return `<div class="note" style="--c:${c}"><p>${e(x.text)}</p>${n?`<small>For: ${e(n.user)}</small>`:''}${k==='ideas'&&x.stage==='Concept'?`<small><b>${p.chosen===x.id?'Chosen concept':'Concept'}</b></small>`:''}${footer(k,x,k==='ideas'?`<button id="vo-${e(x.id)}" data-act="vote" data-id="${e(x.id)}" aria-pressed="${on}" aria-label="Vote, ${plural(x.votes.length,'vote')} so far">${plural(x.votes.length,'vote')}</button>`:'')}</div>`}
+  return `<div class="note" style="--c:${c}"><p>${e(x.text)}</p>${k==='ideas'&&TP?pictures(x,p):''}${n?`<small>For: ${e(n.user)}</small>`:''}${k==='ideas'&&x.stage==='Concept'?`<small><b>${p.chosen===x.id?'Chosen concept':'Concept'}</b></small>`:''}${footer(k,x,k==='ideas'?`<button id="vo-${e(x.id)}" data-act="vote" data-id="${e(x.id)}" aria-pressed="${on}" aria-label="Vote, ${plural(x.votes.length,'vote')} so far">${plural(x.votes.length,'vote')}</button>`:'')}</div>`}
 function card(k,x,p){const t=T[k],g=t.tag?.(x);
   return `<div class="card">${g?`<span class="tag ${g[1]||''}">${e(g[0])}</span>`:''}<h3>${e(t.h(x,p))}</h3><dl>${t.b(x,p).filter(b=>b[1]).map(b=>`<div><dt>${b[0]}</dt><dd>${e(b[1])}</dd></div>`).join('')}</dl>${footer(k,x)}</div>`}
 
@@ -716,7 +721,7 @@ function projects(fresh){
   if(C?.S.user&&fresh!==true){const seen=()=>JSON.stringify([C.S.teams,C.S.space,C.S.classes,C.S.role,C.S.waiting]),was=seen();C.loadTeams().then(()=>{if(dlg.open&&$('tjoin')&&seen()!==was&&![...dlg.querySelectorAll('input:not([type=file]),textarea')].some(i=>i.value)){const y=dlg.scrollTop;projects(true);dlg.scrollTop=y}}).catch(()=>{})}
   show(`<div class="stackd"><h2 id="dt">Projects</h2>${teamsHtml()}<h3>On this device</h3><p class="soft">Saved only in this browser.${C?.S.user?' Copy one online to open it on other computers or share it with a team.':' Teammates can’t see these unless you send them a backup.'}${IOS&&!navigator.standalone?' Safari may clear it if you stay away for a week or more, so sign in and work online, or download a backup.':''}</p><div>${db.projects.map((p,i)=>`<div class="proj"><b>${e(p.name)}${p.id===cur().id?' <small>(open)</small>':''}</b>${p.id===cur().id?`<button id="pd-${i}" data-act="pedit" data-id="${e(p.id)}">Details</button>`:`<button id="po-${i}" data-act="popen" data-id="${e(p.id)}">Open</button>`}${C?.S.user?`<button id="pc-${i}" data-act="copyto" data-id="${e(p.id)}">Copy online</button>`:''}${db.projects.length>1?`<button id="px-${i}" class="text" data-act="pdel" data-id="${e(p.id)}">Delete</button>`:''}</div>`).join('')}</div>
   ${C?.S.user?'':'<div class="row"><button id="pnew" class="go" data-act="pnew">Start a new project</button></div>'}<h3>Demonstration projects</h3><p class="soft">Made-up examples to explore or finish.</p><div class="row"><button id="ps-jar" data-act="psample">Add the jar opener</button><button id="ps-lamp" data-act="psample" data-w="lamp">Add the desk lamp (industrial design)</button><button id="ps-jack" data-act="psample" data-w="jack">Add the scissor jack (engineering)</button></div>
-  <h3>Back up or move “${e(cur().name)}”</h3><div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
+  <h3>Back up or move “${e(cur().name)}”</h3>${cur().ideas.some(x=>x.pics.length)?'<p class="soft">A backup does not include images. The Word download on the Ideate page does.</p>':''}<div class="row">${canSave?'<button data-act="psave">Download a backup</button>':''}<button data-act="pcopy">Copy backup text</button></div>
   <label for="file">Open a backup file<input id="file" type="file" accept=".json,application/json"></label>
   <label for="paste">Or paste backup text<textarea id="paste"></textarea></label><p id="perr" class="gap" role="alert" hidden></p>
   <div class="row"><button data-act="pimport">Open pasted text</button><button class="push" data-act="close">Close</button></div></div>`);
@@ -724,7 +729,7 @@ function projects(fresh){
 function importText(s){
   let o;try{o=JSON.parse(s)}catch{}
   if(!o||typeof o!=='object'||!Array.isArray(o.interviews)||!Array.isArray(o.reqs)){$('perr').textContent='That is not a backup from this app. Check that you copied all of it.';$('perr').hidden=false;return}
-  const p=clean({...o,id:uid()});dlg.close();leaveTeam();change(()=>{db.projects.push(p);db.cur=p.id});location.hash='overview';toast('Opened as a separate project');
+  const p=clean({...o,id:uid()});for(const x of p.ideas)x.pics=[];dlg.close();leaveTeam();change(()=>{db.projects.push(p);db.cur=p.id});location.hash='overview';toast('Opened as a separate project');
 }
 
 /* ---------- Accounts and teams (only when config.js is filled in) ---------- */
@@ -810,6 +815,7 @@ const TEAM_ACT={
   tcode:(d,b)=>inDlg(b,async()=>{await C.resetCode(d.id);teamSettings(d.id);toast('The old code no longer works')}),
   tkick:(d,b)=>sure(b,d.sure)&&inDlg(b,async()=>{await C.removeMember(d.id,d.m);if(TP?.tid===d.id&&d.m===C.S.user.id){TP=null;tundo=[];remember('')}else rebuild();draw();teamSettings(d.id)}),
   tcopy:d=>{const t=C.team(d.id);copy(`Join our team "${t.name}" in Design Challenge Studio.\n1. Open ${location.origin+location.pathname}\n2. Create an account or sign in.\n3. Click Projects at the top left, then enter this join code: ${t.code}`)},
+  picadd:d=>addImage(d.id),pic:d=>viewImage(d.id,d.n),picdrop:(d,b)=>{if(!sure(b,'Remove it?'))return;dlg.close();change(()=>{const x=find(TP.ideas,d.id);if(x)x.pics=x.pics.filter(v=>v!==d.n)});toast('Image removed',1)},
   copyto(d){const p=find(db.projects,d.id);show(`<div class="stackd"><h2 id="dt">Copy “${e(p.name)}” online</h2><p class="soft">The copy on this device stays as it is and will not update. In the online copy, every entry is shown as added by you, and votes start again.</p><div>${C.S.teams.map(t=>`<div class="proj"><b>${e(t.name)}</b><button data-act="copygo" data-id="${e(p.id)}" data-t="${e(t.id)}">Copy here</button></div>`).join('')}<div class="proj"><b>Just me</b><button id="cg-me" data-act="copygo" data-id="${e(p.id)}" data-t="">Copy here</button></div></div>${err}<div class="row"><button data-act="projects">Back</button></div></div>`)},
   copygo:(d,b)=>inDlg(b,async()=>{await toTeam(d.t||await C.mySpace(),find(db.projects,d.id));dlg.close();toast(d.t?'Copied. Your team can open it now.':'Copied. Sign in on any computer to open it.')}),
   chalteam:(d,b)=>inDlg(b,async()=>{const c=CHALLENGES.find(x=>x[0]===d.w);await C.loadTeams();const t=C.team(d.t),on=t&&shared(t,c[1]);
@@ -817,11 +823,38 @@ const TEAM_ACT={
 async function toTeam(tid,p){const en=LISTS.flatMap(k=>p[k].map(x=>({kind:k,id:x.id,data:dataOf(k,x)})));
     for(const k in p.pugh)en.push({kind:'pugh',id:k,data:{v:p.pugh[k]}});
     const id=await C.create(tid,{name:p.name.slice(0,200),challenge:p.challenge,datum:p.datum,chosen:p.chosen,why:p.why},en);await openTeam(id)}
+// Photos are large. This makes a copy at most 1400 pixels across and about 200 KB, which also drops the location a phone stores in them.
+async function shrink(file){
+  const url=URL.createObjectURL(file),img=new Image();
+  try{img.src=url;await img.decode();if(!img.naturalWidth)throw 0}catch{URL.revokeObjectURL(url);throw new Error(`“${file.name}” can’t be opened as an image. Try a JPEG or PNG.`)}
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');let side=Math.min(1400,Math.max(img.naturalWidth,img.naturalHeight)),best;
+  try{for(let i=0;i<8;i++,side*=.8){const k=side/Math.max(img.naturalWidth,img.naturalHeight);cv.width=Math.max(1,Math.round(img.naturalWidth*k));cv.height=Math.max(1,Math.round(img.naturalHeight*k));
+    x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(img,0,0,cv.width,cv.height);
+    for(const q of [.85,.7,.55]){best=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));if(!best)throw new Error('This browser could not prepare the image.');if(best.size<=204800)return best}}
+    throw new Error('That image is too detailed to store. Try a smaller one.')}
+  finally{URL.revokeObjectURL(url);cv.width=cv.height=0}}
+function addImage(id){const x=find(TP?.ideas||[],id);if(!x)return;const left=PICS-x.pics.length;
+  show(`<div class="stackd"><h2 id="dt">Add an image</h2><p>For: ${e(x.text)}</p><p class="soft">Take a photo of a sketch, or choose a picture. ${left>1?`You can add ${left} more to this idea.`:'You can add one more to this idea.'} ${TP.personal?(TP.instructor?`You and ${e(TP.instructor)} can see it.`:'Only you can see it.'):`Everyone on the team${TP.instructor?' and '+e(TP.instructor):''} can see it.`} Leave out faces and private details.</p><label for="picfile">Choose ${left>1?'images':'an image'}<input id="picfile" type="file" accept="image/*" data-id="${e(id)}" ${left>1?'multiple':''}></label>${err}<p id="picwait" role="status"></p><div class="row"><button data-act="close">Cancel</button></div></div>`)}
+const upload=t=>act(t.closest('.stackd'),async()=>{
+  const pid=TP?.id,id=t.dataset.id,fs=[...t.files],room=()=>PICS-(find(TP?.ideas||[],id)?.pics.length??PICS),box=$('picwait');let n=0;t.disabled=true;
+  try{if(fs.length>room())throw new Error(`You chose ${fs.length} images, but there is room for ${Math.max(0,room())}.`);
+    for(const f of fs){box.textContent=fs.length>1?`Saving image ${n+1} of ${fs.length}…`:'Saving the image…';const b=await shrink(f);if(TP?.id!==pid)throw new Error('You left the project before the image was saved.');
+      const pic=await C.addPic(b);if(TP?.id!==pid)throw new Error('You left the project before the image was saved.');
+      if(room()<1)throw new Error('The idea was deleted, or a teammate filled its last place.');
+      change(()=>{const x=find(TP.ideas,id);x.pics=[...x.pics,pic]});n++}
+    if(box.isConnected)dlg.close();toast(n>1?n+' images added':'Image added',n===1)}
+  finally{t.disabled=false;t.value='';if(box.isConnected)box.textContent=''}});
+function viewImage(id,pic){const x=find(TP?.ideas||[],id);if(!x)return;const s=C.pic(pic);
+  show(`<div class="stackd"><h2 id="dt">Image ${x.pics.indexOf(pic)+1} of ${x.pics.length}</h2><p>${e(x.text)}</p>${s.url?`<img class="big" src="${s.url}" alt="Image for: ${e(x.text)}">`:'<p>This image is not available. Check your connection and try again.</p>'}<div class="row"><button data-act="close">Close</button>${TP.ro?'':`<button class="text push" data-act="picdrop" data-id="${e(id)}" data-n="${e(pic)}">Remove</button>`}</div></div>`)}
 let clash=[];
 const mate=()=>TP?.personal?'Another of your devices':'A teammate';
 function nextClash(){
   if(dlg.open||!clash.length||!TP)return;const c=clash.shift();
   if(c.kind==='pugh'){toast(c.who+' changed that score first, so that one was kept.');return nextClash()}
+  // Two people changed only the images of one idea at the same moment: keep both sets, as far as they fit.
+  const now=c.kind==='ideas'&&!c.deleted&&find(TP.ideas,c.id);
+  if(now&&T.ideas.f.every(f=>now[f[0]]===(c.data[f[0]]??''))){const all=[...new Set([...now.pics,...c.data.pics||[]])],more=all.length>PICS;if(all.length>now.pics.length&&now.pics.length<PICS)change(()=>{now.pics=all.slice(0,PICS)});
+    toast(c.who+(more?' added images at the same moment, so not all of yours fit.':' changed the images at the same moment, so both sets were kept.'));return nextClash()}
   openForm({k:c.kind,id:c.id},c.data,c.deleted?mate()+' deleted this card before your change was saved. Save to bring it back with your version, or cancel.':c.who+' changed this card just before you did. This is your version. Save it to replace the other one, or cancel to keep the other one.')}
 // A teammate's change redraws the page, unless you are in the middle of typing on it.
 function remote(){rebuild();if(dlg.open&&$('thread')&&TP&&talking)$('thread').innerHTML=talkBox();if($('main').contains(document.activeElement)&&/TEXTAREA|SELECT|INPUT/.test(document.activeElement.tagName))later=true;else draw()}
@@ -832,7 +865,7 @@ async function connect(){
   if(/^sb_secret_/.test(c.key)||role==='service_role'){$('warn').firstElementChild.textContent='Accounts are off: config.js contains a secret key. Replace it with the publishable key, and make a new secret key in Supabase, because this one may have been seen.';$('warn').hidden=false;return}
   if(!window.supabase)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>no(new Error('Sign-in could not load'));document.head.append(s)});
   C=window.makeCloud(window.supabase.createClient(c.url,c.key),{
-    changed:remote,status:syncText,error:m=>toast(m),conflict:x=>{clash.push(x);nextClash()},
+    changed:remote,status:syncText,picture(id){for(const b of document.querySelectorAll(`[data-pic="${id}"]`))b.innerHTML=picIn(id)},error:m=>toast(m),conflict:x=>{clash.push(x);nextClash()},
     gone(){TP=null;tundo=[];clash=[];remember('');if(dlg.open)dlg.close();draw();toast('That project was deleted, or is no longer shared with you.')},
     recovery(){show(`<form id="newpw"><h2 id="dt">Choose a new password</h2>${inp('pw','New password <small>At least 8 characters</small>','password','minlength="8" autocomplete="new-password"')}${err}<div class="row"><button class="go">Save password</button></div></form>`)},
     async session(){
@@ -871,12 +904,17 @@ function zip(files){
   const te=new TextEncoder(),out=[],dir=[];let at=0,size=0;
   const crc=b=>{let c=-1;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c>>>1^(c&1?0xedb88320:0)}return~c>>>0};
   const pack=(...v)=>{const b=new Uint8Array(v.reduce((s,x)=>s+x[1],0)),d=new DataView(b.buffer);let o=0;for(const[x,n]of v){n===4?d.setUint32(o,x,true):d.setUint16(o,x,true);o+=n}return b};
-  for(const[name,text]of files){const n=te.encode(name),b=te.encode(text),h=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc(b),4],[b.length,4],[b.length,4],[n.length,2],[0,2]];
+  for(const[name,text]of files){const n=te.encode(name),b=typeof text==='string'?te.encode(text):text,h=[[20,2],[0x800,2],[0,2],[0,2],[0x21,2],[crc(b),4],[b.length,4],[b.length,4],[n.length,2],[0,2]];
     out.push(pack([0x04034b50,4],...h),n,b);dir.push(pack([0x02014b50,4],[20,2],...h,[0,2],[0,2],[0,2],[0,4],[at,4]),n);at+=30+n.length+b.length}
   for(const d of dir)size+=d.length;
   const all=[...out,...dir,pack([0x06054b50,4],[0,2],[0,2],[files.length,2],[files.length,2],[size,4],[at,4],[0,2])],r=new Uint8Array(all.reduce((s,x)=>s+x.length,0));let o=0;for(const x of all){r.set(x,o);o+=x.length}
   return r}
-function phaseDoc(h,p){
+// Images for the Ideate document: id -> { bytes, w, h }. Any that cannot be fetched are left out.
+async function loadPics(p){const m=new Map();
+  await Promise.all(p.ideas.flatMap(x=>x.pics).map(async id=>{try{const b=await C.picBlob(id);if(!b)return;const i=await createImageBitmap(b);m.set(id,{bytes:new Uint8Array(await b.arrayBuffer()),w:i.width,h:i.height});i.close()}catch{}}));return m}
+function phaseDoc(h,p,pics=new Map()){
+  const media=[...pics.keys()],drawing=(id,alt)=>{const{w,h:t}=pics.get(id),k=Math.min(2834640/w,2377440/t),n=media.indexOf(id)+1,size=`cx="${Math.round(w*k)}" cy="${Math.round(t*k)}"`,A='http://schemas.openxmlformats.org/drawingml/2006/';
+    return `<w:r><w:drawing><wp:inline xmlns:wp="${A}wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}" descr="${wx(alt)}"/><a:graphic xmlns:a="${A}main"><a:graphicData uri="${A}picture"><pic:pic xmlns:pic="${A}picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="image${n}.jpeg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img${n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
   const wide=!['empathize','prototype'].includes(h.id),W0=wide?13680:10080,none=wt('Nothing recorded yet.');
   // Columns are [heading, share of the width]. A cell is text, or {x: ready-made paragraphs, m: 'restart' or 'continue' to merge down}.
   const table=(cols,rows,fill=1)=>{
@@ -894,6 +932,7 @@ function phaseDoc(h,p){
       +(p.reqs.some(r=>links(p.needs,r.needs).length>1)?wt('A requirement that answers more than one need appears once under each, with the same number.','After'):''),
     ideate(){const c=concepts(p),base=nm(c,p.datum)||c[0],ch=nm(p.ideas,p.chosen),sg=n=>n>0?'+'+n:n<0?'−'+-n:'0';
       return part('Ideas',[...p.ideas].sort((a,b)=>(b.stage==='Concept')-(a.stage==='Concept')||b.votes.length-a.votes.length).map(i=>{const n=nm(p.needs,i.need);return[i.text,i.stage,n?sentence(n):'None linked',i.votes.length]}),[['Idea',4],['Stage',1],['Need it answers',4],['Votes',.7]])
+      +(l=>{const all=l.flatMap(x=>x.pics).length,lost=all-media.length;return !all?'':wt('Sketches and images','Heading1')+l.map(x=>{const g=x.pics.filter(id=>pics.has(id));return g.length?wt(x.text,'Heading2')+wp(g.map(id=>drawing(id,'Image for: '+x.text)).join(wr('  '))):''}).join('')+(lost?wt(plural(lost,'image')+' could not be included. Check your connection and download again.'):'')})(p.ideas.filter(x=>x.pics.length))
       +wt('Concept comparison','Heading1')+(c.length>1&&p.reqs.length?wt(`Each concept is scored better (+1), same (0) or worse (−1) than the baseline, “${base.text}”. Totals are weighted by priority: Must 3, Should 2, Could 1.`)
         +table([['Requirement',2.4],['Weight',.8],...c.map(x=>[x.text+(x===base?' (baseline)':''),Math.max(1.2,7/c.length)])],[...p.reqs.map(r=>[r.name,W[r.priority],...c.map(x=>{const v=p.pugh[r.id+'|'+x.id];return x===base?'0':v===undefined?'Not scored':sg(v)})]),
           [{x:wp(wr('Weighted total',BOLD))},'',...c.map(x=>({x:wp(wr(sg(x===base?0:score(p,x))+(x===base||p.reqs.every(r=>(r.id+'|'+x.id) in p.pugh)?'':' (not finished)'),BOLD))}))]]):wt('This needs at least two concepts and one requirement.'))
@@ -916,10 +955,11 @@ function phaseDoc(h,p){
   const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',OD='http://schemas.openxmlformats.org/officeDocument/2006/relationships/',PK='http://schemas.openxmlformats.org/package/2006/',WM='application/vnd.openxmlformats-officedocument.wordprocessingml.';
   const st=(id,name,pp,rp,more='')=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${more}<w:qFormat/><w:pPr>${pp}</w:pPr><w:rPr>${rp}</w:rPr></w:style>`,sz=n=>`<w:sz w:val="${n}"/><w:szCs w:val="${n}"/>`,nx='<w:next w:val="Normal"/>';
   return zip([
-    ['[Content_Types].xml',X+`<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${WM}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WM}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${WM}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="${WM}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ['[Content_Types].xml',X+`<Types xmlns="${PK}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="${WM}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WM}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${WM}numbering+xml"/><Override PartName="/word/footer1.xml" ContentType="${WM}footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
     ['_rels/.rels',X+`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OD}officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="${PK}relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
     ['docProps/core.xml',X+`<cp:coreProperties xmlns:cp="${PK}metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${wx(p.name+': '+h.t)}</dc:title></cp:coreProperties>`],
-    ['word/_rels/document.xml.rels',X+`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OD}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OD}numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${OD}footer" Target="footer1.xml"/>${urls.map((u,i)=>`<Relationship Id="link${i+1}" Type="${OD}hyperlink" Target="${wx(u)}" TargetMode="External"/>`).join('')}</Relationships>`],
+    ['word/_rels/document.xml.rels',X+`<Relationships xmlns="${PK}relationships"><Relationship Id="rId1" Type="${OD}styles" Target="styles.xml"/><Relationship Id="rId2" Type="${OD}numbering" Target="numbering.xml"/><Relationship Id="rId3" Type="${OD}footer" Target="footer1.xml"/>${urls.map((u,i)=>`<Relationship Id="link${i+1}" Type="${OD}hyperlink" Target="${wx(u)}" TargetMode="External"/>`).join('')}${media.map((_,i)=>`<Relationship Id="img${i+1}" Type="${OD}image" Target="media/image${i+1}.jpeg"/>`).join('')}</Relationships>`],
+    ...media.map((id,i)=>[`word/media/image${i+1}.jpeg`,pics.get(id).bytes]),
     ['word/numbering.xml',X+`<w:numbering ${NS}><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="360" w:hanging="260"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`],
     ['word/footer1.xml',X+`<w:ftr ${NS}>${wp(wr(p.name+' | '+h.t+' | Page ')+'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>','Footer')}</w:ftr>`],
     ['word/styles.xml',X+`<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>${sz(22)}<w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
@@ -949,12 +989,13 @@ const ACT={
   psave:()=>saveFile(slug(cur())+'.json',JSON.stringify(cur(),null,1),'application/json'),
   pcopy:()=>copy(JSON.stringify(cur())),pimport:()=>importText($('paste').value),
   copyr:()=>copy($('rep').innerText,report(cur())),
-  word(d){const p=cur(),h=PH.find(x=>x.id===d.h);saveFile(slug(p)+'-'+h.id+'.docx',phaseDoc(h,p),DOCX)},
+  async word(d){const p=cur(),h=PH.find(x=>x.id===d.h),has=TP&&h.id==='ideate'&&p.ideas.some(x=>x.pics.length);if(has)toast('Preparing the document…');saveFile(slug(p)+'-'+h.id+'.docx',phaseDoc(h,p,has?await loadPics(p):undefined),DOCX)},
   saver:()=>saveFile(slug(cur())+'-report.html',`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${e(cur().name)}</title><style>body{font:16px/1.5 sans-serif;max-width:800px;margin:40px auto;padding:0 16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:6px;text-align:left;vertical-align:top}</style></head><body>${report(cur())}</body></html>`,'text/html')
 };
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(b)(ACT[b.dataset.act]||TEAM_ACT[b.dataset.act])?.(b.dataset,b)});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='me'){db.me=t.value;save();draw()}
+  else if(t.id==='picfile'&&t.files.length)upload(t);
   else if(t.id==='file'&&t.files[0])t.files[0].text().then(importText);
   else if(t.dataset.cell)change(()=>{const p=cur();if(t.value==='')delete p.pugh[t.dataset.cell];else p.pugh[t.dataset.cell]=+t.value});
   else if(t.dataset.set)change(()=>{cur()[t.dataset.set]=t.value})});

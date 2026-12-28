@@ -9,6 +9,7 @@ The app works without this. Until `config.js` is filled in, there are no logins 
 3. Do the same with [supabase/002_instructor.sql](supabase/002_instructor.sql), which adds classes and comments. 
 4. Then do the same with [supabase/003_roles.sql](supabase/003_roles.sql), which adds the developer and instructor roles.
 5. Then [supabase/004_personal.sql](supabase/004_personal.sql), which adds online projects for people working alone.
+6. Then [supabase/005_images.sql](supabase/005_images.sql), which adds private storage for images on idea cards.
 
 If your database is already in use, run only the files you have not run before, in number order. They keep existing work. Run them **before** uploading the matching version of the app, because the new app cannot load teams without them.
 
@@ -61,7 +62,8 @@ Comments are visible to the whole team. Anyone on the team, or the instructor, c
 - **Backups:** do not count on automatic backups on the free plan. Ask teams to use **Download a backup** in the project menu at milestones.
 - **Student data:** names, emails and project work are stored with Supabase. Check with your school's IT or privacy office (FERPA in the US) before using this in a course. Keep grades out of it.
 - **Who can sign up:** anyone who finds the site can create an account, but can only see teams they have a join code for. You can turn off new sign-ups in Supabase once everyone has joined.
-- **Removing someone's account:** delete the user under **Authentication > Users**. Their name is removed, and the team keeps the cards. Their own online projects are deleted.
+- **Removing someone's account:** delete the user under **Authentication > Users**. Their name is removed, and the team keeps the cards. Their own online projects are deleted, but the image files in them are not. To find leftover image folders, run `select distinct split_part(name, '/', 1) from storage.objects where bucket_id = 'sketches' and split_part(name, '/', 1) not in (select id::text from public.projects);` in the SQL Editor, then delete those folders under **Storage > sketches**.
+- **Images:** up to three on each idea, 100 in a project and 3000 on the whole site, so they fit in the free plan's 1 GB of storage. The app shrinks each one to about 200 KB. An image someone removes is deleted for good the next time the project is opened after a day with no changes to its ideas. Backups do not include images.
 
 ## Tests
 
