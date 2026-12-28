@@ -49,7 +49,7 @@ try {
   log('The app shows its name', A.w.document.title === 'Design Challenge Studio' && A.q('.brand').textContent === 'Design Challenge Studio');
   log('The first page is now called Challenge', A.q('#nav-overview').textContent === 'Challenge' && !A.q('nav').innerText.includes('Overview'));
   log('Demonstration projects come before design challenges', !!(A.q('#practice').compareDocumentPosition(A.q('#challenges')) & 4));
-  log('Signed out, challenges show only an overview and a way to sign in', A.qa('#challenges .card').length === 4 && A.qa('#challenges .card button').length === 4 && A.qa('#challenges .card button').every(b => b.textContent === 'Sign in to start') && !A.q('[data-act=chal]') && A.q('#challenges').innerText.includes('fit in a small van') && !A.q('#challenges').innerText.includes('Appliance delivery driver'), A.q('#challenges').innerText);
+  log('Signed out, challenges show only an overview and a way to sign in', A.qa('#challenges .card').length === 5 && A.qa('#challenges .card button').length === 5 && A.qa('#challenges .card button').every(b => b.textContent === 'Sign in to start') && !A.q('[data-act=chal]') && A.q('#challenges').innerText.includes('fit in a small van') && !A.q('#challenges').innerText.includes('Appliance delivery driver'), A.q('#challenges').innerText);
   log('A note says people can bring their own challenge', A.q('#challenges #own')?.innerText.includes('come up with your own challenge'));
   log('The Projects button says what it is', A.q('#projects').textContent === 'Projects: Easier jar opening', A.q('#projects').textContent);
   await A.click('#ownp'); log('The note opens the Projects menu', A.dlg().startsWith('Projects') && !!A.q('#pnew')); await A.click(() => A.btn('Close'));
@@ -76,11 +76,20 @@ try {
     await A.click('#undo'); await A.click('#tab-needs'); await A.go('overview'); await A.click('#projects'); }
   // Signed in, but not in a team yet
   const bars = u => u.qa('.phase i').map(x => x.textContent.trim()[0]).join('');
-  for (const k of ['meds', 'pantry', 'stairs', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
+  for (const k of ['meds', 'pantry', 'stairs', 'helmet', 'lunch']) { await A.click('#ch-' + k); await check('Challenge ' + k + ' has only Empathize done', () => bars(A) === '300000' && !A.q('#ch-' + k) && A.q('#next').textContent.startsWith('Next in Define'), () => bars(A)); }
   { const n = (await base.pg.query("select e.kind, count(*)::int c from entries e join projects p on p.id = e.project_id where p.name like 'A lunch box%' group by 1")).rows; log('Every other page starts empty', n.length === 2 && n.every(x => ['interviews', 'empathy'].includes(x.kind)), JSON.stringify(n)); }
   log('Working alone, it is saved in the account and not on the device', A.text().includes('Saved in your account') && JSON.parse(A.store['design-thinking-studio-v1']).projects.every(p => p.name !== 'A lunch box worth carrying'), A.text().slice(0, 300));
   await A.click('#pr-lamp'); await A.click('#ch-lunch'); await check('Starting it again continues the same copy', () => A.text().includes('Saved in your account')); log('There is one online copy', (await base.pg.query("select 1 from projects where name like 'A lunch box%'")).rows.length === 1);
   await A.go('define'); await A.click('#add-needs'); A.fill('#f-user', 'A nurse'); A.fill('#f-need', 'to open the lid fast'); await A.submit('#form'); await A.saved();
+  // The helmet challenge brings interview questions and safety rules
+  { const other = () => !A.q('#kit'); await A.go('empathize'); const plain = other(); await A.go('define'); log('Other challenges have no helmet material', plain && other() && !A.q('#refs').innerText.includes('helmet'));
+    await A.go('overview'); await A.click('#ch-helmet'); await until(() => A.text().includes('A bike helmet people want to wear') && A.text().includes('Saved in your account'));
+    let blob; A.w.URL.createObjectURL = b => { blob = b; return '#'; }; A.w.HTMLAnchorElement.prototype.click = function () { }; const raw = async () => new TextDecoder().decode(await blob.arrayBuffer());
+    await A.go('empathize'); log('The helmet challenge has interview questions', A.q('#kit h2')?.textContent === 'Interview questions' && A.qa('#kit .ask li').length === 27 && A.q('#download').nextElementSibling === A.q('#refs'), A.qa('#kit .ask li').length + '');
+    await A.click('#word'); { const x = await raw(); log('They are in the Word download', x.includes('Walk me through the few minutes before you left') && x.includes('Before you start')); }
+    await A.go('define'); log('It lists the safety rules and their sources', A.qa('#kit tbody tr').length === 10 && ['300 g', '105°', '30 mm', 'EN 1078', 'AS/NZS 2063'].every(s => A.q('#kit').innerText.includes(s)) && A.q('#refs').innerText.includes('16 C.F.R.'), A.q('#kit')?.innerText);
+    await A.click('#word'); { const x = await raw(), d = x.slice(x.indexOf('<w:document'), x.indexOf('</w:document>') + 13); log('So does the Word download', d.includes('Safety rules this helmet must meet') && d.includes('No more than 300 g') && d.includes('16 C.F.R.') && !new DOMParser().parseFromString(d, 'text/xml').querySelector('parsererror')); }
+    for (const r of ['ideate', 'prototype', 'test', 'implement']) await A.go(r); await A.go('overview'); await A.click('#ch-lunch'); await until(() => A.text().includes('A lunch box worth carrying') && !A.q('#ch-lunch')); await A.go('define'); }
   // The same person on a lab computer
   { const L = await launch(); await until(() => !L.q('#acct').hidden); await L.click('#acct'); L.fill('#a-email', 'ann@example.com'); L.fill('#a-pw', 'test-only-pass'); await L.submit('#signin');
     await check('On a second computer, the project menu lists her online projects', () => L.q('#mine')?.innerText.includes('A lunch box worth carrying'), () => L.dlg());
@@ -90,7 +99,7 @@ try {
   log('Signed in without a team, there is one way to start a project', B.qa('#dlg button').filter(b => /^Start an? /.test(b.textContent)).length === 1 && !B.q('#pnew'), B.dlg());
   await B.click('#ms'); await check('Her settings offer a class code but no join code', () => B.q('#kjoin') && !B.dlg().includes('join code'), () => B.dlg()); await B.click(() => B.btn('Back to projects'));
   for (const h of ['define', 'ideate', 'prototype', 'test', 'implement', 'trace', 'report']) await A.go(h); log('Empty pages open without errors', A.errors.length === 0, A.errors.join()); await A.go('overview');
-  await A.click('#projects'); await A.click('#mine [data-act=tdel]'); await A.click('#mine [data-act=tdel]'); await check('Deleting asks once more, then removes it', () => A.qa('#mine .proj').length === 3, () => A.dlg());
+  await A.click('#projects'); await A.click('#mine [data-act=tdel]'); await A.click('#mine [data-act=tdel]'); await check('Deleting asks once more, then removes it', () => A.qa('#mine .proj').length === 4, () => A.dlg());
   await base.pg.query('delete from projects'); await A.click(() => A.btn('Close')); await A.click('#pr-jar'); await A.click('#projects'); await until(() => !A.q('#mine .proj'));
   A.fill('#a-tname', 'Alpha'); await A.submit('#tcreate');
   const code10 = await check('Ann creates a team and sees a join code', () => /[0-9A-F]{5}-[0-9A-F]{5}/.exec(A.dlg())?.[0]);
